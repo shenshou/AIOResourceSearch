@@ -66,6 +66,22 @@ test("uses the configured Provider source identity instead of a hard-coded catal
   assert.equal(results[0]?.sourceName, "YourBittorrent Custom");
 });
 
+test("bounds normalized output to the requested 50-result page", async () => {
+  const results = Array.from({ length: 60 }, (_, index) => ({
+    id: index + 1,
+    name: `Result ${index}`,
+    magnet,
+    url: `https://yourbittorrent.com/torrent/${index + 1}`,
+  }));
+  const output = await yourBittorrentProvider.search(
+    { query: "test", mode: "keyword" },
+    context(async () => jsonResponse({ status: "ok", results })),
+  );
+  assert.equal(output.length, 50);
+  assert.equal(output[0]?.title, "Result 0");
+  assert.equal(output[49]?.title, "Result 49");
+});
+
 test("drops invalid magnet and untrusted result links", async () => {
   const fetcher: typeof fetch = async () => jsonResponse({ status: "ok", results: [
     { id: 1, name: "Bad magnet", magnet: "magnet:?xt=urn:btih:nope", url: "https://yourbittorrent.com/torrent/1" },
