@@ -5,6 +5,7 @@ const API_ENDPOINT = "https://therarbg.com/api/v1/search/";
 const API_HOST = "therarbg.com";
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const CACHE_TTL_SECONDS = 120;
+const MAX_RESULTS = 50;
 const MAX_QUERY_LENGTH = 120;
 
 const CATEGORY_BY_CONTENT: Record<ContentCategory, string | null> = {
@@ -177,7 +178,7 @@ function parseResults(payload: unknown, sourceId: string, sourceName: string) {
       ...(stats.length ? { description: stats.join(" · ") } : {}),
       metadata,
     }];
-  });
+  }).slice(0, MAX_RESULTS);
 }
 
 /**
@@ -202,7 +203,7 @@ export const theRarBgProvider: ProviderAdapter = {
     const url = new URL(API_ENDPOINT);
     url.searchParams.set("q", input.query);
     url.searchParams.set("category", category);
-    url.searchParams.set("limit", "50");
+    url.searchParams.set("limit", String(MAX_RESULTS));
     url.searchParams.set("page", "1");
     url.searchParams.set("clean", "1");
 
