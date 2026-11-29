@@ -47,3 +47,13 @@ test("parses a valid RSS feed even when the server labels it as plain text", asy
   assert.equal(results.length, 1);
   assert.equal(results[0]?.url, "https://sukebei.nyaa.net/view/123");
 });
+
+test("uses the configured source identity for reused Adapter registrations", async () => {
+  const selectedSource = { ...source, id: "sukebei-secondary", name: "Sukebei Secondary" };
+  const results = await sukebeiRssProvider.search(
+    { query: "ABP-123", mode: "number" },
+    createProviderContext(selectedSource, async () => xmlResponse(feed("https://sukebei.nyaa.net/view/123"))),
+  );
+  assert.equal(results[0]?.sourceId, "sukebei-secondary");
+  assert.equal(results[0]?.sourceName, "Sukebei Secondary");
+});
