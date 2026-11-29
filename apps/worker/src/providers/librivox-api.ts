@@ -52,11 +52,11 @@ function plainText(value: unknown): string | undefined {
   const raw = boundedString(value, 20_000);
   if (!raw) return undefined;
   const result = raw
-    .replace(/<br\\s*\\/?>/gi, " ")
-    .replace(/<\\/(?:p|div|li)>/gi, " ")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<\/(?:p|div|li)>/gi, " ")
     .replace(/<[^>]*>/g, " ")
     .replace(
-      /&(?:nbsp|amp|quot|apos|lt|gt|#39|#\\d+|#x[\\da-f]+);/gi,
+      /&(?:nbsp|amp|quot|apos|lt|gt|#39|#\d+|#x[\da-f]+);/gi,
       (entity) => {
         switch (entity.toLowerCase()) {
           case "&nbsp;": return " ";
@@ -67,18 +67,18 @@ function plainText(value: unknown): string | undefined {
           case "&lt;": return "<";
           case "&gt;": return ">";
         }
-        const decimal = /^&#(\\d+);$/.exec(entity);
-        const hexadecimal = /^&#x([\\da-f]+);$/i.exec(entity);
+        const decimal = /^&#(\d+);$/.exec(entity);
+        const hexadecimal = /^&#x([\da-f]+);$/i.exec(entity);
         const codePoint = decimal
           ? Number.parseInt(decimal[1], 10)
           : hexadecimal ? Number.parseInt(hexadecimal[1], 16) : Number.NaN;
         return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff &&
           !(codePoint >= 0xd800 && codePoint <= 0xdfff)
           ? String.fromCodePoint(codePoint)
-          : "\\uFFFD";
+          : "\uFFFD";
       },
     )
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
   return result.slice(0, 4000) || undefined;
 }
