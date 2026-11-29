@@ -52,16 +52,33 @@ function plainText(value: unknown): string | undefined {
   const raw = boundedString(value, 20_000);
   if (!raw) return undefined;
   const result = raw
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<\/(?:p|div|li)>/gi, " ")
+    .replace(/<br\\s*\\/?>/gi, " ")
+    .replace(/<\\/(?:p|div|li)>/gi, " ")
     .replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/\s+/g, " ")
+    .replace(
+      /&(?:nbsp|amp|quot|apos|lt|gt|#39|#\\d+|#x[\\da-f]+);/gi,
+      (entity) => {
+        switch (entity.toLowerCase()) {
+          case "&nbsp;": return " ";
+          case "&amp;": return "&";
+          case "&quot;": return '"';
+          case "&apos;":
+          case "&#39;": return "'";
+          case "&lt;": return "<";
+          case "&gt;": return ">";
+        }
+        const decimal = /^&#(\\d+);$/.exec(entity);
+        const hexadecimal = /^&#x([\\da-f]+);$/i.exec(entity);
+        const codePoint = decimal
+          ? Number.parseInt(decimal[1], 10)
+          : hexadecimal ? Number.parseInt(hexadecimal[1], 16) : Number.NaN;
+        return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff &&
+          !(codePoint >= 0xd800 && codePoint <= 0xdfff)
+          ? String.fromCodePoint(codePoint)
+          : "\\uFFFD";
+      },
+    )
+    .replace(/\\s+/g, " ")
     .trim();
   return result.slice(0, 4000) || undefined;
 }
@@ -84,7 +101,7 @@ function canonicalProjectUrl(value: unknown): string | undefined {
   try {
     const url = new URL(candidate);
     if (url.protocol !== "https:" || url.hostname !== API_HOST ||
-        url.username || url.password || url.search || url.hash) return undefined;
+        url.port || url.username || url.password || url.search || url.hash) return undefined;
     return url.toString();
   } catch {
     return undefined;
