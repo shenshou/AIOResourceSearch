@@ -93,3 +93,13 @@ test("keeps live results when cache lookup and writes fail", async () => {
   assert.equal(results.length, 1);
   assert.equal(results[0]?.title, "Example Torrent");
 });
+
+test("uses the configured source identity for reused Adapter registrations", async () => {
+  const selectedSource = { ...source, id: "torlock-secondary", name: "Torlock Secondary" };
+  const results = await torlockProvider.search(
+    { query: "ABP-123", mode: "number" },
+    createProviderContext(selectedSource, async () => xmlResponse(feed(item()))),
+  );
+  assert.equal(results[0]?.sourceId, "torlock-secondary");
+  assert.equal(results[0]?.sourceName, "Torlock Secondary");
+});
