@@ -167,9 +167,14 @@ export const mangaDexProvider: ProviderAdapter = {
     }
     throwIfAborted(context.signal);
     if (cached) {
-      const cachedText = await readLimitedText(cached);
-      throwIfAborted(context.signal);
-      return parseResponse(JSON.parse(cachedText));
+      try {
+        const cachedText = await readLimitedText(cached);
+        throwIfAborted(context.signal);
+        return parseResponse(JSON.parse(cachedText));
+      } catch {
+        throwIfAborted(context.signal);
+        // Ignore malformed, oversized, or invalid cached responses and refresh upstream.
+      }
     }
 
     const response = await context.fetch(url.toString(), {

@@ -131,9 +131,14 @@ export const torlockProvider: ProviderAdapter = {
     }
     throwIfAborted(context.signal);
     if (cached) {
-      const cachedXml = await readLimitedText(cached);
-      throwIfAborted(context.signal);
-      return parseItems(cachedXml);
+      try {
+        const cachedXml = await readLimitedText(cached);
+        throwIfAborted(context.signal);
+        return parseItems(cachedXml);
+      } catch {
+        throwIfAborted(context.signal);
+        // Ignore malformed or oversized cached feeds and refresh from upstream.
+      }
     }
 
     const response = await context.fetch(url.toString(), {

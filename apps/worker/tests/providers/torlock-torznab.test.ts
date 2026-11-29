@@ -8,7 +8,7 @@ const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
 const feed = (items: string) => `<?xml version="1.0"?><rss><channel>${items}</channel></rss>`;
 const item = (detail = "https://www.torlock.com/torrent/123", magnetValue = magnet) => `<item><title><![CDATA[Example Torrent]]></title><guid>${detail}</guid><attr name="magneturl" value="${magnetValue}" /><attr name="seeders" value="20" /><attr name="peers" value="4" /><size>1024</size><pubDate>Mon, 16 Nov 2026 20:33:00 +0800</pubDate></item>`;
 const source = { id: "torlock", name: "Torlock", category: "torrent" as const, contentCategory: "jav" as const, enabled: true, searchModes: ["number" as const, "keyword" as const], capabilities: ["metadata" as const, "magnet" as const], timeoutMs: 10000 };
-const context = (fetcher: typeof fetch) => createProviderContext(source, fetcher);
+const context = (fetcher: typeof fetch, cache?: Cache) => createProviderContext(source, fetcher, { cache });
 test("registers Torlock Torznab adapter", () => {
   assert.equal(getProviderAdapter("torlock-torznab"), torlockProvider);
   assert.ok(torlockProvider.searchModes.includes("number"));
@@ -39,4 +39,22 @@ test("rejects invalid RSS and unexpected content types", async () => {
   await assert.rejects(invalidFeed, /invalid Torznab RSS/);
   const wrongType = torlockProvider.search({ query: "test", mode: "keyword" }, context(async () => new Response("blocked", { headers: { "Content-Type": "text/html" } })));
   await assert.rejects(wrongType, /unexpected feed content type/);
+});
+
+test("ignores an invalid cached feed and refreshes from upstream", async () => {
+  let fetchCalls = 0;
+  const cache = {
+    match: async () => xmlResponse("<rss><channel>"),
+    put: async () => {},
+  } as unknown as Cache;
+  const results = await torlockProvider.search(
+    { query: "ABP-123", mode: "number" },
+    context(async () => {
+      fetchCalls += 1;
+      return xmlResponse(feed(item()));
+    }, cache),
+  );
+  assert.equal(fetchCalls, 1);
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Example Torrent");
 });

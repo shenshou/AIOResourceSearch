@@ -208,6 +208,7 @@ async function fetchJson(
   context: ProviderContext,
   cacheTtlSeconds: number,
   sanitizeForCache?: (payload: unknown) => unknown,
+  validateCachedPayload?: (payload: unknown) => void,
 ): Promise<unknown> {
   throwIfAborted(context.signal);
   const cacheKey = new Request(url.toString(), { method: "GET" });
@@ -223,9 +224,12 @@ async function fetchJson(
 
   if (cached) {
     try {
-      return JSON.parse(await readLimitedText(cached));
+      const payload: unknown = JSON.parse(await readLimitedText(cached));
+      validateCachedPayload?.(payload);
+      return payload;
     } catch {
-      // Ignore a malformed cache entry and refresh from the documented API.
+      throwIfAborted(context.signal);
+      // Ignore malformed or schema-invalid cache entries and refresh from the documented API.
     }
   }
 
@@ -310,7 +314,13 @@ export const epornerApiProvider: ProviderAdapter = {
     searchUrl.searchParams.set("gay", "1");
     searchUrl.searchParams.set("fields", "pornstars,categories");
 
-    const searchPayload = await fetchJson(searchUrl, context, SEARCH_CACHE_TTL_SECONDS, sanitizeSearchPayload);
+    const searchPayload = await fetchJson(
+      searchUrl,
+      context,
+      SEARCH_CACHE_TTL_SECONDS,
+      sanitizeSearchPayload,
+      parseSearchResults,
+    );
     const rawVideos = parseSearchResults(searchPayload).slice(0, 50);
     const seenIds = new Set<string>();
     const validVideos = rawVideos.flatMap((video) => {
@@ -325,8 +335,15 @@ export const epornerApiProvider: ProviderAdapter = {
 
     const statusUrl = new URL(STATUS_ENDPOINT);
     statusUrl.searchParams.set("id", validVideos.map((item) => item.id).join(","));
-    const statusPayload = await fetchJson(statusUrl, context, STATUS_CACHE_TTL_SECONDS, sanitizeStatusPayload);
-    const activeIds = parseStatuses(statusPayload, validVideos.map((item) => item.id));
+    const expectedStatusIds = validVideos.map((item) => item.id);
+    const statusPayload = await fetchJson(
+      statusUrl,
+      context,
+      STATUS_CACHE_TTL_SECONDS,
+      sanitizeStatusPayload,
+      (payload) => { parseStatuses(payload, expectedStatusIds); },
+    );
+    const activeIds = parseStatuses(statusPayload, expectedStatusIds);
 
     throwIfAborted(context.signal);
     return validVideos.flatMap(({ video, id, title, url }) => {
