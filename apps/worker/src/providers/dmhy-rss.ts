@@ -1,4 +1,4 @@
-import type { ProviderAdapter, NormalizedResource } from "./types";
+import type { ProviderAdapter, ProviderContext, NormalizedResource } from "./types";
 
 const FEED_ENDPOINT = "https://share.dmhy.org/topics/rss/rss.xml";
 const FEED_HOST = "share.dmhy.org";
