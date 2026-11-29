@@ -43,6 +43,25 @@ test("sends category-aware JSON search and maps validated torrent metadata", asy
   assert.equal(results[0]?.metadata?.proper, "true");
   assert.equal(results[0]?.metadata?.repack, "false");
 });
+test("bounds normalized output to the requested 50-result page", async () => {
+  const results = Array.from({ length: 60 }, (_, index) => {
+    const infoHash = index.toString(16).padStart(40, "0");
+    return {
+      infoHash,
+      name: `Result ${index}`,
+      magnet: `magnet:?xt=urn:btih:${infoHash}`,
+      url: `https://therarbg.com/post-detail/${index}`,
+    };
+  });
+  const output = await theRarBgProvider.search(
+    { query: "test", mode: "keyword" },
+    context(async () => jsonResponse({ results })),
+  );
+  assert.equal(output.length, 50);
+  assert.equal(output[0]?.title, "Result 0");
+  assert.equal(output[49]?.title, "Result 49");
+});
+
 test("drops mismatched magnets and untrusted detail URLs", async () => {
   const fetcher: typeof fetch = async () => jsonResponse({ results: [
     { infoHash: hash, name: "Bad magnet", magnet: "magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", url: "https://therarbg.com/post-detail/1" },
