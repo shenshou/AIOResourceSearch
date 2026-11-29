@@ -46,6 +46,30 @@ test("rejects cross-origin templates, redirects, and missing capability selector
   await assert.rejects(missingSelector, /matching optional-field selectors/);
 });
 
+test("does not issue an upstream request when already cancelled", async () => {
+  const controller = new AbortController();
+  controller.abort(new Error("diagnostic cancelled"));
+  let fetchCalls = 0;
+  await assert.rejects(
+    genericHtmlProvider.search(
+      { query: "ABP-123", mode: "number" },
+      createProviderContext(
+        baseSource,
+        async () => {
+          fetchCalls += 1;
+          return new Response("<html/>", { headers: { "Content-Type": "text/html" } });
+        },
+        {
+          parseHtml: async () => extracted,
+          signal: controller.signal,
+        },
+      ),
+    ),
+    /diagnostic cancelled/,
+  );
+  assert.equal(fetchCalls, 0);
+});
+
 test("preserves HTTPS torrent links hosted on an external CDN", async () => {
   const source: SourceDefinition = {
     ...baseSource,
