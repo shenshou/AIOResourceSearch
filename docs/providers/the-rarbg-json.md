@@ -50,7 +50,7 @@ The bulk source-import endpoint intentionally remains external-search-only. Prov
 
 - Accept only 40-character hexadecimal infohashes and source-provided Magnet URIs whose BTIH matches the hash. Never synthesize a Magnet URI.
 - Accept only canonical HTTPS torrent-detail links on `therarbg.com` under `/post-detail/`.
-- Use text metadata only. No images, torrent-file downloads, detail-page scraping, or media hosting.
+- Use text metadata only. Preserve the documented category, quality score, tags, IMDb ID, resolution, source, codec, HDR, audio, release group, proper/repack flags, swarm statistics, size, and index timestamp when valid. No images, torrent-file downloads, detail-page scraping, or media hosting.
 - Preserve upstream `added` as `metadata.addedAt`; do not label it as the media release date.
 - Use only the documented torrent search endpoint. Do not call title, extras, upcoming, collection, streaming, debrid, Verifile, or other endpoints. In particular, do not consume TMDB-backed metadata or imagery.
 
