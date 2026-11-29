@@ -1,4 +1,5 @@
 import type { ProviderAdapter, ProviderContext } from "./types";
+import { decodeXmlText } from "./xml-text";
 
 const FEED_ENDPOINT = "https://sukebei.nyaa.net/feed/magnet";
 const MAX_FEED_BYTES = 2 * 1024 * 1024;
@@ -9,35 +10,13 @@ function throwIfAborted(signal: AbortSignal): void {
   }
 }
 
-function decodeXml(value: string): string {
-  const decodeCodePoint = (raw: string, radix: number): string => {
-    const codePoint = Number.parseInt(raw, radix);
-    if (!Number.isInteger(codePoint) || codePoint < 0 || codePoint > 0x10ffff ||
-        (codePoint >= 0xd800 && codePoint <= 0xdfff)) {
-      return "\uFFFD";
-    }
-    return String.fromCodePoint(codePoint);
-  };
-
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_match, code: string) => decodeCodePoint(code, 10))
-    .replace(/&#x([\da-f]+);/gi, (_match, code: string) => decodeCodePoint(code, 16))
-    .trim();
-}
-
 function readTag(xml: string, tagName: string): string {
   const escaped = tagName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = new RegExp(
     `<(?:[\\w.-]+:)?${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?${escaped}\\s*>`,
     "i",
   ).exec(xml);
-  return match ? decodeXml(match[1]) : "";
+  return match ? decodeXmlText(match[1]) : "";
 }
 
 async function readTextLimited(response: Response, maxBytes: number): Promise<string> {
