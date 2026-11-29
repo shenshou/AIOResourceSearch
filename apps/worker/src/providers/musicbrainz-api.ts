@@ -58,6 +58,10 @@ function parseFirstReleaseDate(value: unknown): {
   const date = boundedString(value, 10);
   if (!date || !/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(date)) return {};
   const year = date.slice(0, 4);
+  if (date.length === 7) {
+    const month = Number(date.slice(5, 7));
+    if (month < 1 || month > 12) return {};
+  }
   if (date.length === 10) {
     const parsed = new Date(date + "T00:00:00Z");
     if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return {};

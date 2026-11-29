@@ -130,6 +130,32 @@ test("preserves full-precision release dates but does not invent a day for parti
   assert.equal(results[0]?.metadata?.year, "2001");
 });
 
+test("validates month precision in partial first-release dates", async () => {
+  const releaseGroups = ["2001-02", "2001-00", "2001-13"].map((date, index) => ({
+    id: [
+      releaseGroupId,
+      "80664047-2545-4e46-b75f-4556f2a7b83e",
+      "90664047-2545-4e46-b75f-4556f2a7b83e",
+    ][index],
+    title: `Release ${index}`,
+    "first-release-date": date,
+    "artist-credit": [],
+  }));
+  const results = await musicBrainzProvider.search(
+    { query: "Release", mode: "keyword" },
+    context(async () => new Response(JSON.stringify({ "release-groups": releaseGroups }), {
+      headers: { "Content-Type": "application/json" },
+    })),
+  );
+  assert.equal(results.length, 3);
+  assert.equal(results[0]?.metadata?.firstReleaseDate, "2001-02");
+  assert.equal(results[0]?.metadata?.year, "2001");
+  assert.equal(results[1]?.metadata?.firstReleaseDate, undefined);
+  assert.equal(results[1]?.releaseDate, undefined);
+  assert.equal(results[2]?.metadata?.firstReleaseDate, undefined);
+  assert.equal(results[2]?.releaseDate, undefined);
+});
+
 test("drops malformed records and ignores supplementary tags and ratings", async () => {
   const mixed = {
     "release-groups": [
