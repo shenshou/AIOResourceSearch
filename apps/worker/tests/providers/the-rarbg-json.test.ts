@@ -47,6 +47,7 @@ test("drops mismatched magnets and untrusted detail URLs", async () => {
   const fetcher: typeof fetch = async () => jsonResponse({ results: [
     { infoHash: hash, name: "Bad magnet", magnet: "magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", url: "https://therarbg.com/post-detail/1" },
     { infoHash: hash, name: "Bad host", magnet, url: "https://evil.example/post-detail/1" },
+    { infoHash: hash, name: "Noncanonical port", magnet, url: "https://therarbg.com:8443/post-detail/1" },
   ] });
   assert.deepEqual(await theRarBgProvider.search({ query: "test", mode: "keyword" }, context(fetcher)), []);
 });

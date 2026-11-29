@@ -58,6 +58,7 @@ function safeVideoUrl(value: unknown, id: string): string | null {
     const url = new URL(value);
     if (url.protocol !== "https:" ||
         url.hostname !== API_HOST ||
+        url.port ||
         url.username ||
         url.password ||
         !url.pathname.startsWith("/video-" + id + "/")) return null;
@@ -131,7 +132,10 @@ function parseSearchResults(payload: unknown): EpornerVideo[] {
       !("videos" in payload) || !Array.isArray(payload.videos)) {
     throw new Error("Eporner API returned an invalid search response.");
   }
-  return payload.videos as EpornerVideo[];
+  // A malformed individual row must not invalidate otherwise usable API results.
+  return payload.videos.filter((video: unknown): video is EpornerVideo =>
+    typeof video === "object" && video !== null && !Array.isArray(video),
+  );
 }
 
 function sanitizeEntityReferences(

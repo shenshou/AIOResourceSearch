@@ -37,6 +37,7 @@ function safeSiteUrl(value: unknown, pathPrefix: string): string | null {
     if (
       url.protocol !== "https:" ||
       url.hostname !== API_HOST ||
+      url.port ||
       url.username ||
       url.password ||
       !url.pathname.startsWith(pathPrefix)

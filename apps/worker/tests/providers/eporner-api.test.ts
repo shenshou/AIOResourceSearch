@@ -118,6 +118,40 @@ test("uses documented search and status endpoints, suppresses removed IDs, and m
   }]);
 });
 
+test("skips malformed video rows while preserving valid sibling results", async () => {
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    return new Response(JSON.stringify(url.pathname.endsWith("/video/search/")
+      ? { videos: [null, "invalid row", [], searchPayload.videos[0]] }
+      : { videos: [{ id: activeId, status: "active" }] }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  const results = await epornerApiProvider.search(
+    { query: "sample", mode: "keyword" },
+    context(fetcher),
+  );
+  assert.deepEqual(results.map((result) => result.id), [activeId]);
+});
+
+test("rejects Eporner video URLs using a noncanonical port", async () => {
+  let fetchCalls = 0;
+  const results = await epornerApiProvider.search(
+    { query: "sample", mode: "keyword" },
+    context(async () => {
+      fetchCalls += 1;
+      return new Response(JSON.stringify({
+        videos: [{
+          ...searchPayload.videos[0],
+          url: "https://www.eporner.com:8443/video-AbCdEfGhIjK/sample-title/",
+        }],
+      }), { headers: { "Content-Type": "application/json" } });
+    }),
+  );
+  assert.deepEqual(results, []);
+  assert.equal(fetchCalls, 1, "invalid detail URL must not trigger the status request");
+});
+
 test("rejects untrusted Eporner relationship URLs while retaining validated names", async () => {
   const payload = {
     videos: [{
