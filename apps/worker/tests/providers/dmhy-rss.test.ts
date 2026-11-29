@@ -54,8 +54,8 @@ test("uses the official HTTPS keyword RSS endpoint and maps result metadata", as
   assert.equal(results.length, 1);
   assert.deepEqual(results[0], {
     id: "731088",
-    sourceId: "dmhy-rss",
-    sourceName: "動漫花園 (DMHY)",
+    sourceId: "dmhy",
+    sourceName: "動漫花園",
     category: "torrent",
     contentCategory: "anime",
     title: "[字幕组] 示例动画 [01][1080p]",
