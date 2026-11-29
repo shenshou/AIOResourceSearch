@@ -100,7 +100,8 @@ test("rejects redirects and malformed feeds while accepting valid XML with a gen
     context(async () => new Response(feed(item()), { headers: { "Content-Type": "text/plain" } })),
   );
   assert.equal(mislabeledXml.length, 1);
-\n  const malformed = await dmhyRssProvider.search(
+
+  const malformed = await dmhyRssProvider.search(
     { query: "test", mode: "keyword" },
     context(async () => new Response("<rss><channel>", { headers: { "Content-Type": "application/xml" } })),
   ).catch((error: unknown) => error);
