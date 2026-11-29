@@ -140,12 +140,14 @@ export const sukebeiRssProvider: ProviderAdapter = {
     url.searchParams.set("q", input.query);
     url.searchParams.set("limit", "50");
 
+    throwIfAborted(context.signal);
     const response = await context.fetch(url.toString(), {
       method: "GET",
       headers: { Accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8" },
       redirect: "manual",
       signal: context.signal,
     });
+    throwIfAborted(context.signal);
     if (!response.ok) {
       throw new Error(`Sukebei RSS returned HTTP ${response.status}.`);
     }
