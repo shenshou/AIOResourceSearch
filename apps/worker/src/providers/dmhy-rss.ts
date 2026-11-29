@@ -41,6 +41,12 @@ function readAttribute(xml: string, tagName: string, attributeName: string): str
   return attribute ? decodeXml(attribute[1] ?? attribute[2] ?? "") : "";
 }
 
+function throwIfAborted(signal: AbortSignal): void {
+  if (signal.aborted) {
+    throw signal.reason ?? new DOMException("Provider request was cancelled.", "AbortError");
+  }
+}
+
 async function readLimitedText(response: Response): Promise<string> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("DMHY RSS returned an empty response body.");
@@ -151,12 +157,15 @@ export const dmhyRssProvider: ProviderAdapter = {
   async search(input, context) {
     const url = new URL(FEED_ENDPOINT);
     url.searchParams.set("keyword", input.query);
+
+    throwIfAborted(context.signal);
     const response = await context.fetch(url.toString(), {
       method: "GET",
       headers: { Accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8" },
       redirect: "manual",
       signal: context.signal,
     });
+    throwIfAborted(context.signal);
     if (!response.ok) throw new Error(`DMHY RSS returned HTTP ${response.status}.`);
 
     if (response.url) {
@@ -171,9 +180,7 @@ export const dmhyRssProvider: ProviderAdapter = {
       throw new Error("DMHY RSS response exceeded the size limit.");
     }
     const xml = await readLimitedText(response);
-    if (context.signal.aborted) {
-      throw context.signal.reason ?? new DOMException("Provider request was cancelled.", "AbortError");
-    }
+    throwIfAborted(context.signal);
     return parseItems(xml, input.query, context.source);
   },
 };

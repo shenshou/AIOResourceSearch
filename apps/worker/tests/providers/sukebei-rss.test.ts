@@ -6,7 +6,8 @@ import { createProviderContext, xmlResponse } from "./test-helpers.ts";
 
 const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
 const source = { id: "sukebei", name: "Sukebei", category: "torrent" as const, contentCategory: "jav" as const, enabled: true, searchModes: ["number" as const, "keyword" as const], capabilities: ["metadata" as const, "magnet" as const], timeoutMs: 10000 };
-const context = (fetcher: typeof fetch) => createProviderContext(source, fetcher);
+const context = (fetcher: typeof fetch, signal: AbortSignal = new AbortController().signal) =>
+  createProviderContext(source, fetcher, { signal });
 const feed = (guid: string, link = magnet) => `<?xml version="1.0"?><rss><channel><item><title><![CDATA[Example &amp; Release]]></title><guid>${guid}</guid><link>${link}</link><pubDate>Mon, 16 Nov 2026 20:33:00 +0800</pubDate></item></channel></rss>`;
 test("registers the public RSS adapter", () => {
   assert.equal(getProviderAdapter("sukebei-rss"), sukebeiRssProvider);
@@ -33,6 +34,23 @@ test("rejects an untrusted detail host and unexpected feed format", async () => 
   const htmlFetcher: typeof fetch = async () => new Response("<html>blocked</html>", { headers: { "Content-Type": "text/html" } });
   const unexpectedFormat = sukebeiRssProvider.search({ query: "test", mode: "keyword" }, context(htmlFetcher));
   await assert.rejects(unexpectedFormat, /unexpected feed format/);
+});
+
+test("does not issue an upstream request when already cancelled", async () => {
+  const controller = new AbortController();
+  controller.abort(new Error("diagnostic cancelled"));
+  let fetchCalls = 0;
+  await assert.rejects(
+    sukebeiRssProvider.search(
+      { query: "test", mode: "keyword" },
+      context(async () => {
+        fetchCalls += 1;
+        return xmlResponse(feed("https://sukebei.nyaa.net/view/123"));
+      }, controller.signal),
+    ),
+    /diagnostic cancelled/,
+  );
+  assert.equal(fetchCalls, 0);
 });
 
 test("parses a valid RSS feed even when the server labels it as plain text", async () => {
