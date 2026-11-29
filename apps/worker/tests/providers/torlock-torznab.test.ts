@@ -29,8 +29,16 @@ test("builds a Torznab request and maps RSS metadata", async () => {
   assert.equal(results[0]?.magnetUri, magnet);
   assert.match(results[0]?.description ?? "", /Seeds: 20/);
 });
-test("drops unsafe detail links and invalid magnets", async () => {
-  const results = await torlockProvider.search({ query: "test", mode: "keyword" }, context(async () => xmlResponse(feed(item("https://evil.example/torrent/123", "magnet:?xt=urn:btih:bad")))));
+test("drops unsafe detail links, custom ports, and invalid magnets", async () => {
+  const invalidItems = [
+    item("https://evil.example/torrent/123", "magnet:?xt=urn:btih:bad"),
+    item("https://user@www.torlock.com/torrent/123"),
+    item("https://www.torlock.com:8443/torrent/123"),
+  ].join("");
+  const results = await torlockProvider.search(
+    { query: "test", mode: "keyword" },
+    context(async () => xmlResponse(feed(invalidItems))),
+  );
   assert.deepEqual(results, []);
 });
 test("parses valid Torznab XML with a generic MIME type and rejects non-RSS bodies", async () => {
