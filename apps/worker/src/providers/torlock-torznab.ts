@@ -1,4 +1,4 @@
-import type { ProviderAdapter } from "./types";
+import type { ProviderAdapter, ProviderContext } from "./types";
 
 const API_ENDPOINT = "https://www.torlock.com/torznab/api";
 const ALLOWED_HOSTS = new Set(["www.torlock.com", "torlock2.com"]);
@@ -75,7 +75,7 @@ async function readLimitedText(response: Response): Promise<string> {
   } finally { reader.releaseLock(); }
 }
 
-function parseItems(xml: string) {
+function parseItems(xml: string, source: ProviderContext["source"]) {
   if (!/<rss\b[^>]*>[\s\S]*<channel\b[^>]*>/i.test(xml) || !/<\/channel\s*>[\s\S]*<\/rss\s*>/i.test(xml)) {
     throw new Error("Torlock returned an invalid Torznab RSS document.");
   }
@@ -99,7 +99,7 @@ function parseItems(xml: string) {
     ].filter(Boolean);
     const pubDate = readTag(item, "pubDate");
     return [{
-      id: detail, sourceId: "torlock", sourceName: "Torlock", category: "torrent" as const,
+      id: detail, sourceId: source.id, sourceName: source.name, category: "torrent" as const,
       title: title.slice(0, 500), url: detail, magnetUri: magnet,
       ...(pubDate ? { releaseDate: pubDate } : {}),
       ...(stats.length ? { description: stats.join(" · ") } : {}),
@@ -134,7 +134,7 @@ export const torlockProvider: ProviderAdapter = {
       try {
         const cachedXml = await readLimitedText(cached);
         throwIfAborted(context.signal);
-        return parseItems(cachedXml);
+        return parseItems(cachedXml, context.source);
       } catch {
         throwIfAborted(context.signal);
         // Ignore malformed or oversized cached feeds and refresh from upstream.
@@ -157,7 +157,7 @@ export const torlockProvider: ProviderAdapter = {
     if (Number.isFinite(length) && length > MAX_RESPONSE_BYTES) throw new Error("Torlock response exceeded the size limit.");
     const xml = await readLimitedText(response);
     throwIfAborted(context.signal);
-    const results = parseItems(xml);
+    const results = parseItems(xml, context.source);
     throwIfAborted(context.signal);
     if (context.cache) {
       try {
