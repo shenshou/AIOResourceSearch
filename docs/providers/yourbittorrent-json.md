@@ -5,13 +5,13 @@
 - Adapter ID: \`yourbittorrent-json\`
 - Version: \`1.0.0\`
 - Category: \`torrent\`
-- Capability: \`magnet\`
+- Capabilities: \`metadata\`, \`magnet\`, \`torrent\`
 - Search modes: \`number\`, \`keyword\`
 - Endpoint: \`https://yourbittorrent.com/api/search.json\`
 - Authentication: none
 - Adult category ID: \`7\`
 
-Create adapter metadata with the exact ID/version/category/capability above. Configure a source with type \`provider\`, adapter ID \`yourbittorrent-json\`, category \`torrent\`, capability \`magnet\`, and both search modes. Keep it disabled until a live Cloudflare test confirms normal access and the operator has reviewed the content scope.
+Create adapter metadata with the exact ID/version/category/capability above. Configure a source with type \`provider\`, adapter ID \`yourbittorrent-json\`, category \`torrent\`, capabilities \`metadata\`, \`magnet\`, and \`torrent\`, and both search modes. Keep it disabled until a live Cloudflare test confirms normal access and the operator has reviewed the content scope.
 
 ## Request behavior
 
