@@ -15,7 +15,7 @@ test("sends adult-category query and maps torrent results", async () => {
   let requested = "";
   const fetcher: typeof fetch = async (input) => {
     requested = String(input);
-    return jsonResponse({ status: "ok", results: [{ id: 123, name: " Example ", magnet, url: "https://yourbittorrent.com/torrent/123", torrent_file: "https://yourbittorrent.com/down/123", size: "1.2 GB", seeds: 10, peers: 2, verified: true }] });
+    return jsonResponse({ status: "ok", results: [{ id: 123, name: " Example ", magnet, url: "https://yourbittorrent.com/torrent/123", torrent_file: "https://yourbittorrent.com/down/123", size: "1.2 GB", size_bytes: 1288490188, seeds: 10, peers: 2, verified: true, infohash: "0123456789abcdef0123456789abcdef01234567", category: "Adult", category_id: 7, added: 1652882016, added_iso: "2022-05-18T13:53:36+00:00" }] });
   };
   const results = await yourBittorrentProvider.search({ query: "ABP-123", mode: "number" }, context(fetcher));
   const url = new URL(requested);
@@ -29,7 +29,30 @@ test("sends adult-category query and maps torrent results", async () => {
   assert.equal(results[0]?.magnetUri, magnet);
   assert.equal(results[0]?.torrentUrl, "https://yourbittorrent.com/down/123");
   assert.match(results[0]?.description ?? "", /Verified/);
+  assert.deepEqual(results[0]?.metadata, {
+    infoHash: "0123456789abcdef0123456789abcdef01234567",
+    category: "Adult",
+    categoryId: "7",
+    sizeBytes: "1288490188",
+    addedAt: "2022-05-18T13:53:36.000Z",
+    addedAtSource: "2022-05-18T13:53:36+00:00",
+  });
 });
+test("rejects queries above the documented 100-character API limit", async () => {
+  let fetchCalls = 0;
+  await assert.rejects(
+    yourBittorrentProvider.search(
+      { query: "x".repeat(101), mode: "keyword" },
+      context(async () => {
+        fetchCalls += 1;
+        return jsonResponse({ status: "ok", results: [] });
+      }),
+    ),
+    /100-character API limit/,
+  );
+  assert.equal(fetchCalls, 0);
+});
+
 test("uses the configured Provider source identity instead of a hard-coded catalog ID", async () => {
   const customSource = { ...source, id: "yourbittorrent-custom", name: "YourBittorrent Custom" };
   const results = await yourBittorrentProvider.search(
