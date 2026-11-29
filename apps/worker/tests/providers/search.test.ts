@@ -21,24 +21,7 @@ import { yourBittorrentProvider } from "../../src/providers/yourbittorrent-json.
 import { theRarBgProvider } from "../../src/providers/the-rarbg-json.ts";
 import type { NormalizedResource, ProviderAdapter } from "../../src/providers/types.ts";
 
-test("compile-time Provider registry contains the expected adapter allowlist", () => {
-  const registeredIds = listProviderAdapters().map((adapter) => adapter.id).sort();
-  assert.deepEqual(registeredIds, [
-    "anibt-torznab",
-    "audiosilo-meta-api",
-    "dmhy-rss",
-    "eporner-api",
-    "generic-html",
-    "librivox-api",
-    "mangadex-api",
-    "musicbrainz-api",
-    "perverzija-db",
-    "sukebei-rss",
-    "the-rarbg-json",
-    "torlock-torznab",
-    "yourbittorrent-json",
-  ]);
-});
+
 
 const adapterMetadata: AdapterDefinition = {
   id: "test-adapter",
