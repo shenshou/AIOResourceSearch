@@ -52,6 +52,7 @@ function detailUrl(guid: string, itemId: string): string | null {
       if (
         parsed.protocol === "https:" &&
         parsed.hostname === "sukebei.nyaa.net" &&
+        !parsed.port && !parsed.username && !parsed.password &&
         /^\/view\/\d+\/?$/.test(parsed.pathname)
       ) {
         return parsed.toString();
