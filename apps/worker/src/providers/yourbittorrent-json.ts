@@ -1,4 +1,4 @@
-import type { ProviderAdapter } from "./types";
+import type { ProviderAdapter, ProviderContext } from "./types";
 
 const API_ENDPOINT = "https://yourbittorrent.com/api/search.json";
 const API_HOST = "yourbittorrent.com";
@@ -77,7 +77,7 @@ async function readLimitedText(response: Response): Promise<string> {
   }
 }
 
-function parseResults(payload: unknown) {
+function parseResults(payload: unknown, source: ProviderContext["source"]) {
   if (typeof payload !== "object" || payload === null || !("status" in payload) ||
       payload.status !== "ok" || !("results" in payload) || !Array.isArray(payload.results)) {
     throw new Error("YourBittorrent returned an invalid JSON response.");
@@ -106,8 +106,8 @@ function parseResults(payload: unknown) {
 
     return [{
       id,
-      sourceId: "yourbittorrent",
-      sourceName: "YourBittorrent",
+      sourceId: source.id,
+      sourceName: source.name,
       category: "torrent" as const,
       title,
       url: detailUrl,
@@ -151,7 +151,7 @@ export const yourBittorrentProvider: ProviderAdapter = {
       try {
         const cachedText = await readLimitedText(cached);
         throwIfAborted(context.signal);
-        return parseResults(JSON.parse(cachedText));
+        return parseResults(JSON.parse(cachedText), context.source);
       } catch {
         throwIfAborted(context.signal);
         // Ignore malformed, oversized, or invalid cache entries and refresh upstream.
@@ -195,7 +195,7 @@ export const yourBittorrentProvider: ProviderAdapter = {
       throw error;
     }
 
-    const results = parseResults(payload);
+    const results = parseResults(payload, context.source);
     throwIfAborted(context.signal);
     if (context.cache) {
       try {
