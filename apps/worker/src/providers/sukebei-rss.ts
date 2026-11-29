@@ -48,7 +48,7 @@ async function readTextLimited(response: Response, maxBytes: number): Promise<st
 function detailUrl(guid: string, itemId: string): string | null {
   if (guid) {
     try {
-      const parsed = new URL(guid);
+      const parsed = new URL(guid, "https://sukebei.nyaa.net/");
       if (
         parsed.protocol === "https:" &&
         parsed.hostname === "sukebei.nyaa.net" &&
@@ -57,8 +57,12 @@ function detailUrl(guid: string, itemId: string): string | null {
       ) {
         return parsed.toString();
       }
+      // An absolute or protocol-relative URL with an invalid authority must
+      // not fall back to a numeric ID extracted from that untrusted URL.
+      return null;
     } catch {
-      // Continue with a numeric RSS item identifier, if present.
+      // Plain numeric GUIDs are also used by some RSS implementations.
+      if (!/^\d+$/.test(guid)) return null;
     }
   }
 
