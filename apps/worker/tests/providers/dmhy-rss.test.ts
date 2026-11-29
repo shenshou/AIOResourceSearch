@@ -72,9 +72,13 @@ test("uses the official HTTPS keyword RSS endpoint and maps result metadata", as
 test("drops entries with an untrusted detail host or invalid magnet", async () => {
   const hostile = item({ guid: "https://evil.example/topics/view/1_Evil.html", link: "https://evil.example/topics/view/1_Evil.html" });
   const noMagnet = item({ magnet: "magnet:?xt=urn:btih:not-a-hash" });
+  const customPort = item({
+    guid: "https://share.dmhy.org:8443/topics/view/731088_Example.html",
+    link: "https://share.dmhy.org:8443/topics/view/731088_Example.html",
+  });
   const results = await dmhyRssProvider.search(
     { query: "test", mode: "keyword" },
-    context(async () => new Response(feed(hostile + noMagnet), {
+    context(async () => new Response(feed(hostile + noMagnet + customPort), {
       headers: { "Content-Type": "application/rss+xml" },
     })),
   );
