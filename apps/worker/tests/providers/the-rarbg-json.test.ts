@@ -28,6 +28,8 @@ test("sends category-aware JSON search and maps validated torrent metadata", asy
   assert.equal(url.searchParams.get("limit"), "50");
   assert.equal(results.length, 1);
   assert.equal(results[0]?.id, hash);
+  assert.equal(results[0]?.sourceId, "the-rarbg-jav");
+  assert.equal(results[0]?.sourceName, "The RarBg · JAV");
   assert.equal(results[0]?.title, "Example release");
   assert.equal(results[0]?.magnetUri, magnet);
   assert.equal(results[0]?.metadata?.qualityScore, "90");

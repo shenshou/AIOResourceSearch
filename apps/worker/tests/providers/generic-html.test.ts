@@ -33,6 +33,8 @@ test("uses configured same-origin HTTPS template and normalizes parsed results",
   assert.equal(results.length, 1);
   assert.equal(results[0]?.title, "Valid result");
   assert.equal(results[0]?.url, "https://example.test/detail/1");
+  assert.equal(results[0]?.sourceId, "generic-example");
+  assert.equal(results[0]?.sourceName, "Generic Example");
   assert.equal(results[0]?.magnetUri, extracted[0]?.magnetUri);
 });
 test("rejects cross-origin templates, redirects, and missing capability selectors", async () => {
