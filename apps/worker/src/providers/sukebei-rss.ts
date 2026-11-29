@@ -1,4 +1,4 @@
-import type { ProviderAdapter } from "./types";
+import type { ProviderAdapter, ProviderContext } from "./types";
 
 const FEED_ENDPOINT = "https://sukebei.nyaa.net/feed/magnet";
 const MAX_FEED_BYTES = 2 * 1024 * 1024;
@@ -88,7 +88,7 @@ function detailUrl(guid: string, itemId: string): string | null {
   return null;
 }
 
-function parseItems(xml: string, query: string) {
+function parseItems(xml: string, query: string, source: ProviderContext["source"]) {
   if (!/<rss\b[^>]*>[\s\S]*<channel\b[^>]*>/i.test(xml) || !/<\/channel\s*>[\s\S]*<\/rss\s*>/i.test(xml)) {
     throw new Error("Sukebei returned an invalid RSS document.");
   }
@@ -111,8 +111,8 @@ function parseItems(xml: string, query: string) {
 
     return [{
       id: stableId || magnetUri,
-      sourceId: "sukebei",
-      sourceName: "Sukebei",
+      sourceId: source.id,
+      sourceName: source.name,
       category: "torrent" as const,
       title,
       url,
@@ -169,6 +169,6 @@ export const sukebeiRssProvider: ProviderAdapter = {
       throw new Error("Sukebei returned an unexpected feed format.");
     }
 
-    return parseItems(xml, input.query);
+    return parseItems(xml, input.query, context.source);
   },
 };
