@@ -26,7 +26,7 @@ function safeDetailUrl(value: string): string | null {
   if (!value || value.length > 2048) return null;
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:" || !ALLOWED_HOSTS.has(url.hostname) || url.username || url.password || !url.pathname.startsWith("/torrent/")) return null;
+    if (url.protocol !== "https:" || !ALLOWED_HOSTS.has(url.hostname) || url.port || url.username || url.password || !url.pathname.startsWith("/torrent/")) return null;
     return url.toString();
   } catch { return null; }
 }
