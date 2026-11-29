@@ -33,12 +33,29 @@ test("drops unsafe detail links and invalid magnets", async () => {
   const results = await torlockProvider.search({ query: "test", mode: "keyword" }, context(async () => xmlResponse(feed(item("https://evil.example/torrent/123", "magnet:?xt=urn:btih:bad")))));
   assert.deepEqual(results, []);
 });
-test("rejects invalid RSS and unexpected content types", async () => {
+test("parses valid Torznab XML with a generic MIME type and rejects non-RSS bodies", async () => {
+  const plainTextXml: typeof fetch = async () => new Response(feed(item()), {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+  const results = await torlockProvider.search(
+    { query: "ABP-123", mode: "number" },
+    context(plainTextXml),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Example Torrent");
+  assert.equal(results[0]?.magnetUri, magnet);
+
   const invalidFetcher: typeof fetch = async () => xmlResponse("<rss/>");
   const invalidFeed = torlockProvider.search({ query: "test", mode: "keyword" }, context(invalidFetcher));
   await assert.rejects(invalidFeed, /invalid Torznab RSS/);
-  const wrongType = torlockProvider.search({ query: "test", mode: "keyword" }, context(async () => new Response("blocked", { headers: { "Content-Type": "text/html" } })));
-  await assert.rejects(wrongType, /unexpected feed content type/);
+
+  const htmlFetcher: typeof fetch = async () => new Response("<html>blocked</html>", {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+  await assert.rejects(
+    torlockProvider.search({ query: "test", mode: "keyword" }, context(htmlFetcher)),
+    /invalid Torznab RSS/,
+  );
 });
 
 test("ignores an invalid cached feed and refreshes from upstream", async () => {

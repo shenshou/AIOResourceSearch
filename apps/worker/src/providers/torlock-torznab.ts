@@ -155,7 +155,6 @@ export const torlockProvider: ProviderAdapter = {
     }
     const length = Number(response.headers.get("Content-Length") ?? "0");
     if (Number.isFinite(length) && length > MAX_RESPONSE_BYTES) throw new Error("Torlock response exceeded the size limit.");
-    if (!/xml|rss/i.test(response.headers.get("Content-Type") ?? "")) throw new Error("Torlock returned an unexpected feed content type.");
     const xml = await readLimitedText(response);
     throwIfAborted(context.signal);
     const results = parseItems(xml);
