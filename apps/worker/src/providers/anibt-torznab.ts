@@ -192,10 +192,6 @@ export const anibtTorznabProvider: ProviderAdapter = {
     if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES) {
       throw new Error("AniBT Torznab response exceeded the 2 MiB limit.");
     }
-    if (!/xml|rss/i.test(response.headers.get("Content-Type") ?? "")) {
-      throw new Error("AniBT returned an unexpected Torznab content type.");
-    }
-
     const xml = await readLimitedText(response);
     throwIfAborted(context.signal);
     const results = parseItems(xml);
