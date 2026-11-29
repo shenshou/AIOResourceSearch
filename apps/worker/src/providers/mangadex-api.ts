@@ -104,10 +104,13 @@ function parseResponse(payload: unknown, source: ProviderContext["source"]) {
       payload.result !== "ok" || !("data" in payload) || !Array.isArray(payload.data)) {
     throw new Error("MangaDex returned an invalid search response.");
   }
-  return payload.data.slice(0, MAX_RESULTS).flatMap((record: unknown) => {
-    if (!record || typeof record !== "object") return [];
-    return parseManga(record as MangaDexRecord, source);
-  });
+  const results: ReturnType<typeof parseManga> = [];
+  for (const record of payload.data) {
+    if (!record || typeof record !== "object" || Array.isArray(record)) continue;
+    results.push(...parseManga(record as MangaDexRecord, source));
+    if (results.length >= MAX_RESULTS) break;
+  }
+  return results.slice(0, MAX_RESULTS);
 }
 
 async function readLimitedText(response: Response): Promise<string> {
