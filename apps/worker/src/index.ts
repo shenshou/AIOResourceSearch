@@ -90,7 +90,7 @@ export default {
     const timeoutId = setTimeout(() => abortController.abort(new DOMException("Eporner removal sync timed out.", "TimeoutError")), 30_000);
     const coordinatedFetch = createCoordinatedFetch(env.RATE_LIMIT_COORDINATOR, "eporner", abortController.signal);
     try {
-      await syncEpornerRemovalFeed(env, coordinatedFetch, controller.scheduledTime);
+      await syncEpornerRemovalFeed(env, coordinatedFetch, controller.scheduledTime, abortController.signal);
     } finally {
       clearTimeout(timeoutId);
     }
