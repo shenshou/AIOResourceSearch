@@ -167,3 +167,16 @@ test("honors cancellation before issuing the API request", async () => {
     /cancelled/i,
   );
 });
+
+test("uses the runtime source identity for reused Adapter registrations", async () => {
+  const base = context(async () => new Response(JSON.stringify(fixture), {
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+  }));
+  const results = await libriVoxProvider.search(
+    { query: "Letters of Two Brides", mode: "keyword" },
+    { ...base, source: { ...base.source, id: "librivox-secondary", name: "LibriVox Secondary" } },
+  );
+  assert.ok(results.length > 0);
+  assert.equal(results[0]?.sourceId, "librivox-secondary");
+  assert.equal(results[0]?.sourceName, "LibriVox Secondary");
+});
