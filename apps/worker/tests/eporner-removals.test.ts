@@ -45,6 +45,60 @@ test("reads and validates persisted sync state and freshness", async () => {
   assert.equal(isEpornerRemovalSyncFresh({ ...state, lastCompleteAt: "2026-11-24T00:00:00Z" }, now), false);
 });
 
+test("does not initialize or fetch when the scheduled sync is already cancelled", async () => {
+  const memory = memoryEnv();
+  const controller = new AbortController();
+  controller.abort(new DOMException("Scheduled task timed out.", "TimeoutError"));
+  let fetchCalls = 0;
+
+  await assert.rejects(
+    syncEpornerRemovalFeed(
+      memory.env,
+      async () => {
+        fetchCalls += 1;
+        return new Response(JSON.stringify({ has_more: false, removed: [] }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+      now,
+      controller.signal,
+    ),
+    /timed out/i,
+  );
+
+  assert.equal(fetchCalls, 0);
+  assert.deepEqual(memory.writes, []);
+});
+
+test("does not commit a removal-feed cursor after cancellation during the upstream request", async () => {
+  const memory = memoryEnv();
+  const controller = new AbortController();
+
+  await assert.rejects(
+    syncEpornerRemovalFeed(
+      memory.env,
+      async (_input, init) => {
+        assert.equal(init?.signal, controller.signal);
+        controller.abort(new DOMException("Scheduled task timed out.", "TimeoutError"));
+        return new Response(JSON.stringify({
+          has_more: true,
+          next: "next-page-cursor",
+          removed: [],
+        }), { headers: { "Content-Type": "application/json" } });
+      },
+      now,
+      controller.signal,
+    ),
+    /timed out/i,
+  );
+
+  assert.equal(memory.writes.length, 1, "only the stable bootstrap watermark may be written");
+  const state = JSON.parse(memory.values.get(KEY)!);
+  assert.equal(state.after, undefined);
+  assert.equal(state.lastCompleteAt, null);
+  assert.equal(state.since, new Date(now - 24 * 60 * 60 * 1000).toISOString());
+});
+
 test("keeps the initial since watermark stable when the first upstream attempt fails", async () => {
   const memory = memoryEnv();
   await assert.rejects(
