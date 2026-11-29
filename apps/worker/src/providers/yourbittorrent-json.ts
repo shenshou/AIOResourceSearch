@@ -142,6 +142,7 @@ function parseResults(payload: unknown, source: ProviderContext["source"]) {
       magnetUri,
       ...(torrentUrl ? { torrentUrl } : {}),
       ...(stats.length ? { description: stats.join(" · ") } : {}),
+      ...(Object.keys(metadata).length ? { metadata } : {}),
     }];
   });
 }
