@@ -411,7 +411,7 @@ export function createCoordinatedFetch(
     }
 
     try {
-      let response = await fetchImpl(input, init);
+      let response = await fetchImpl(input, { ...init, signal: requestSignal });
       const cooldownMs = parseCooldownDuration(response, Date.now(), lane);
       if (cooldownMs !== null) {
         // Persist upstream throttling even if the initiating client disconnects

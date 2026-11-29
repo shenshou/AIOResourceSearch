@@ -53,6 +53,40 @@ test("reserves a slot before making the upstream request", async () => {
   assert.deepEqual(calls, ["/reserve", "/validate"]);
 });
 
+test("forwards the coordinated AbortSignal to the underlying upstream fetch", async () => {
+  const controller = new AbortController();
+  const coordinator = namespace(async (request) => {
+    const path = new URL(request.url).pathname;
+    if (path === "/reserve") return Response.json({ scheduledAt: Date.now() });
+    if (path === "/validate") {
+      const body = await request.json() as { scheduledAt: number };
+      return Response.json({ scheduledAt: body.scheduledAt });
+    }
+    return Response.json({ accepted: true });
+  });
+  let observedSignal: AbortSignal | null | undefined;
+  let markStarted!: () => void;
+  const started = new Promise<void>((resolve) => { markStarted = resolve; });
+  const coordinatedFetch = createCoordinatedFetch(
+    coordinator,
+    "mangadex",
+    controller.signal,
+    async (_input, init) => {
+      observedSignal = init?.signal;
+      markStarted();
+      return await new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+      });
+    },
+  );
+
+  const pending = coordinatedFetch("https://api.mangadex.org/manga");
+  await started;
+  assert.equal(observedSignal, controller.signal);
+  controller.abort(new DOMException("Scheduled task timed out.", "TimeoutError"));
+  await assert.rejects(pending, /timed out/i);
+});
+
 test("fails closed when the coordinator cannot reserve a slot", async () => {
   const coordinator = namespace(async () => new Response("unavailable", { status: 503 }));
   let upstreamCalls = 0;
