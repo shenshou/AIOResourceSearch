@@ -76,3 +76,21 @@ test("rejects unexpected content types and invalid response envelopes", async ()
   const invalidEnvelope = yourBittorrentProvider.search({ query: "test", mode: "keyword" }, context(async () => jsonResponse({})));
   await assert.rejects(invalidEnvelope, /invalid JSON response/);
 });
+
+test("keeps live results when cache lookup and writes fail", async () => {
+  let fetchCalls = 0;
+  const cache = {
+    match: async () => { throw new Error("cache unavailable"); },
+    put: async () => { throw new Error("cache write unavailable"); },
+  } as unknown as Cache;
+  const results = await yourBittorrentProvider.search(
+    { query: "ABP-123", mode: "number" },
+    createProviderContext(source, async () => {
+      fetchCalls += 1;
+      return jsonResponse({ status: "ok", results: [{ id: 123, name: "Fresh", magnet, url: "https://yourbittorrent.com/torrent/123" }] });
+    }, { cache }),
+  );
+  assert.equal(fetchCalls, 1);
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Fresh");
+});
