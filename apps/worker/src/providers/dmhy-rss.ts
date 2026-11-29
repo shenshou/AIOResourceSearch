@@ -170,11 +170,6 @@ export const dmhyRssProvider: ProviderAdapter = {
     if (Number.isFinite(declaredLength) && declaredLength > MAX_FEED_BYTES) {
       throw new Error("DMHY RSS response exceeded the size limit.");
     }
-    const contentType = (response.headers.get("Content-Type") ?? "").toLowerCase();
-    if (!["application/rss+xml", "application/xml", "text/xml"].some((type) => contentType.includes(type))) {
-      throw new Error("DMHY returned an unexpected RSS content type.");
-    }
-
     const xml = await readLimitedText(response);
     if (context.signal.aborted) {
       throw context.signal.reason ?? new DOMException("Provider request was cancelled.", "AbortError");
