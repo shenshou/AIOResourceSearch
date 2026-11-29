@@ -17,6 +17,12 @@ export interface EpornerRemovalSyncState {
   lastPageCount: number;
 }
 
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException("Eporner removal sync was cancelled.", "AbortError");
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -104,8 +110,11 @@ export async function syncEpornerRemovalFeed(
   env: Pick<Env, "SOURCES_KV">,
   fetcher: typeof fetch,
   scheduledTime = Date.now(),
+  signal?: AbortSignal,
 ): Promise<EpornerRemovalSyncResult> {
+  throwIfAborted(signal);
   const existing = await readEpornerRemovalSyncState(env);
+  throwIfAborted(signal);
   const startedAt = new Date(scheduledTime).toISOString();
   const since = existing?.since ?? new Date(scheduledTime - DEFAULT_LOOKBACK_MS).toISOString();
 
@@ -127,6 +136,7 @@ export async function syncEpornerRemovalFeed(
   if (existing?.after) url.searchParams.set("after", existing.after);
   else url.searchParams.set("since", since);
 
+  throwIfAborted(signal);
   const response = await fetcher(url.toString(), {
     method: "GET",
     headers: {
@@ -134,7 +144,9 @@ export async function syncEpornerRemovalFeed(
       "User-Agent": "AIOResourceSearch/0.1.0 (+https://github.com/shenshou/AIOResourceSearch)",
     },
     redirect: "manual",
+    ...(signal ? { signal } : {}),
   });
+  throwIfAborted(signal);
   if (!response.ok) throw new Error("Eporner removal feed returned HTTP " + response.status + ".");
   if (response.url) {
     const finalUrl = new URL(response.url);
@@ -157,6 +169,7 @@ export async function syncEpornerRemovalFeed(
     if (error instanceof SyntaxError) throw new Error("Eporner removal feed returned malformed JSON.", { cause: error });
     throw error;
   }
+  throwIfAborted(signal);
   if (!isRecord(payload) ||
       typeof payload.has_more !== "boolean" ||
       !Array.isArray(payload.removed) ||
@@ -185,6 +198,7 @@ export async function syncEpornerRemovalFeed(
     lastPageCount: payload.removed.length,
   };
 
+  throwIfAborted(signal);
   await env.SOURCES_KV.put(STATE_KEY, JSON.stringify(nextState));
   return {
     complete: !payload.has_more,
