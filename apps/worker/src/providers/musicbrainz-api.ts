@@ -1,4 +1,4 @@
-import type { ProviderAdapter } from "./types";
+import type { ProviderAdapter, ProviderContext } from "./types";
 
 const API_ENDPOINT = "https://musicbrainz.org/ws/2/release-group";
 const API_HOST = "musicbrainz.org";
@@ -66,7 +66,7 @@ function parseFirstReleaseDate(value: unknown): {
   return { metadata: { firstReleaseDate: date, year } };
 }
 
-function parseReleaseGroup(record: ReleaseGroupRecord) {
+function parseReleaseGroup(record: ReleaseGroupRecord, source: ProviderContext["source"]) {
   if (typeof record.id !== "string" || !MBID_PATTERN.test(record.id)) return [];
   const title = boundedString(record.title, 500);
   if (!title) return [];
@@ -82,8 +82,8 @@ function parseReleaseGroup(record: ReleaseGroupRecord) {
 
   return [{
     id: record.id,
-    sourceId: "musicbrainz",
-    sourceName: "MusicBrainz",
+    sourceId: source.id,
+    sourceName: source.name,
     category: "other-index" as const,
     contentCategory: "music" as const,
     title,
@@ -94,14 +94,14 @@ function parseReleaseGroup(record: ReleaseGroupRecord) {
   }];
 }
 
-function parseResponse(payload: unknown) {
+function parseResponse(payload: unknown, source: ProviderContext["source"]) {
   if (!payload || typeof payload !== "object" || !("release-groups" in payload) ||
       !Array.isArray(payload["release-groups"])) {
     throw new Error("MusicBrainz returned an invalid release-group search response.");
   }
   return payload["release-groups"].slice(0, MAX_RESULTS).flatMap((record: unknown) => {
     if (!record || typeof record !== "object") return [];
-    return parseReleaseGroup(record as ReleaseGroupRecord);
+    return parseReleaseGroup(record as ReleaseGroupRecord, source);
   });
 }
 
@@ -164,7 +164,7 @@ export const musicBrainzProvider: ProviderAdapter = {
       try {
         const cachedText = await readLimitedText(cached);
         throwIfAborted(context.signal);
-        return parseResponse(JSON.parse(cachedText));
+        return parseResponse(JSON.parse(cachedText), context.source);
       } catch {
         throwIfAborted(context.signal);
         // Ignore malformed, oversized, or invalid cached responses and refresh upstream.
@@ -208,7 +208,7 @@ export const musicBrainzProvider: ProviderAdapter = {
       throw error;
     }
     throwIfAborted(context.signal);
-    const results = parseResponse(payload);
+    const results = parseResponse(payload, context.source);
     if (context.cache) {
       try {
         await context.cache.put(cacheKey, new Response(JSON.stringify(payload), {
