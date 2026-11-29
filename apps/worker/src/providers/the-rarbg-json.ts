@@ -56,6 +56,7 @@ function safeDetailUrl(value: unknown): string | null {
     if (
       url.protocol !== "https:" ||
       url.hostname !== API_HOST ||
+      url.port ||
       url.username ||
       url.password ||
       !url.pathname.startsWith("/post-detail/")
