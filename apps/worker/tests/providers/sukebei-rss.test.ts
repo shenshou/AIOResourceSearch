@@ -47,6 +47,17 @@ test("rejects an untrusted detail host and unexpected feed format", async () => 
   await assert.rejects(unexpectedFormat, /unexpected feed format/);
 });
 
+test("preserves numeric and relative canonical GUID compatibility", async () => {
+  for (const guid of ["123", "/view/123"]) {
+    const results = await sukebeiRssProvider.search(
+      { query: "ABP-123", mode: "number" },
+      context(async () => xmlResponse(feed(guid))),
+    );
+    assert.equal(results.length, 1);
+    assert.equal(results[0]?.url, "https://sukebei.nyaa.net/view/123");
+  }
+});
+
 test("does not issue an upstream request when already cancelled", async () => {
   const controller = new AbortController();
   controller.abort(new Error("diagnostic cancelled"));
