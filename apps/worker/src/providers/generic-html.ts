@@ -120,12 +120,14 @@ export const genericHtmlProvider: ProviderAdapter = {
       throw new Error("HTML search URL must use the configured HTTPS source origin.");
     }
 
+    throwIfAborted(signal);
     const response = await context.fetch(targetUrl.toString(), {
       method: "GET",
       headers: { Accept: "text/html,application/xhtml+xml" },
       redirect: "manual",
       signal,
     });
+    throwIfAborted(signal);
     if (response.status >= 300 && response.status < 400) {
       throw new Error("HTML source redirected; redirects are not followed.");
     }
