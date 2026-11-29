@@ -234,3 +234,22 @@ test("rejects oversized declared responses", async () => {
     /exceeded the size limit/,
   );
 });
+
+test("keeps live results when cache lookup and writes fail", async () => {
+  let calls = 0;
+  const cache = {
+    match: async () => { throw new Error("cache unavailable"); },
+    put: async () => { throw new Error("cache write unavailable"); },
+  } as unknown as Cache;
+  const fetcher: typeof fetch = async () => {
+    calls += 1;
+    return response({ data: [sceneFixture] });
+  };
+  const results = await perverzijaDbProvider.search(
+    { query: "cache unavailable", mode: "keyword" },
+    context(fetcher, cache),
+  );
+  assert.equal(calls, 1);
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Example scene");
+});
