@@ -46,24 +46,32 @@ async function readTextLimited(response: Response, maxBytes: number): Promise<st
 }
 
 function detailUrl(guid: string, itemId: string): string | null {
+  const canonicalUrl = (id: string) => `https://sukebei.nyaa.net/view/${id}`;
+
+  if (guid && /^\d+$/.test(guid)) return canonicalUrl(guid);
+
   if (guid) {
     try {
-      const parsed = new URL(guid);
+      const parsed = new URL(guid, "https://sukebei.nyaa.net/");
       if (
         parsed.protocol === "https:" &&
-        parsed.hostname === "sukebei.nyaa.net" &&
+        ["sukebei.nyaa.net", "sukebei.nyaa.si"].includes(parsed.hostname) &&
+        !parsed.port && !parsed.username && !parsed.password &&
         /^\/view\/\d+\/?$/.test(parsed.pathname)
       ) {
-        return parsed.toString();
+        // The feed has historically emitted the official .si alias; normalize
+        // it to the current .net host while preserving any path suffix/query.
+        return new URL(parsed.pathname + parsed.search + parsed.hash, "https://sukebei.nyaa.net").toString();
       }
+      // An absolute or protocol-relative URL with an invalid authority must
+      // not fall back to a numeric ID extracted from that untrusted URL.
+      return null;
     } catch {
-      // Continue with a numeric RSS item identifier, if present.
+      return null;
     }
   }
 
-  if (/^\d+$/.test(itemId)) {
-    return `https://sukebei.nyaa.net/view/${itemId}`;
-  }
+  if (/^\d+$/.test(itemId)) return canonicalUrl(itemId);
   return null;
 }
 
