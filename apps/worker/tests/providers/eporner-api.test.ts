@@ -294,3 +294,24 @@ test("refreshes cached search and status payloads that fail schema validation", 
   assert.equal(fetchCalls, 2);
   assert.deepEqual(results.map((result) => result.id), [activeId]);
 });
+
+test("keeps live results when cache lookup and writes fail", async () => {
+  let fetchCalls = 0;
+  const cache = {
+    match: async () => { throw new Error("cache unavailable"); },
+    put: async () => { throw new Error("cache write unavailable"); },
+  } as unknown as Cache;
+  const fetcher: typeof fetch = async (input) => {
+    fetchCalls += 1;
+    const url = new URL(String(input));
+    return new Response(JSON.stringify(
+      url.pathname.endsWith("/video/search/") ? searchPayload : statusPayload,
+    ), { headers: { "Content-Type": "application/json" } });
+  };
+  const results = await epornerApiProvider.search(
+    { query: "sample", mode: "keyword" },
+    context(fetcher, cache),
+  );
+  assert.equal(fetchCalls, 2);
+  assert.deepEqual(results.map((result) => result.id), [activeId]);
+});
