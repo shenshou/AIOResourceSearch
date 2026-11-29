@@ -148,9 +148,14 @@ export const yourBittorrentProvider: ProviderAdapter = {
     }
     throwIfAborted(context.signal);
     if (cached) {
-      const cachedText = await readLimitedText(cached);
-      throwIfAborted(context.signal);
-      return parseResults(JSON.parse(cachedText));
+      try {
+        const cachedText = await readLimitedText(cached);
+        throwIfAborted(context.signal);
+        return parseResults(JSON.parse(cachedText));
+      } catch {
+        throwIfAborted(context.signal);
+        // Ignore malformed, oversized, or invalid cache entries and refresh upstream.
+      }
     }
 
     const response = await context.fetch(url.toString(), {

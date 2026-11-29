@@ -37,6 +37,38 @@ test("drops invalid magnet and untrusted result links", async () => {
   ] });
   assert.deepEqual(await yourBittorrentProvider.search({ query: "test", mode: "keyword" }, context(fetcher)), []);
 });
+test("uses valid cached JSON without issuing an upstream request", async () => {
+  const cached = jsonResponse({ status: "ok", results: [{ id: 123, name: "Cached", magnet, url: "https://yourbittorrent.com/torrent/123" }] });
+  const cache = { match: async () => cached.clone(), put: async () => undefined } as unknown as Cache;
+  const results = await yourBittorrentProvider.search(
+    { query: "ABP-123", mode: "number" },
+    createProviderContext(source, async () => { throw new Error("upstream should not be called"); }, { cache }),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Cached");
+});
+
+test("ignores malformed, invalid, and oversized cache entries and refreshes upstream", async () => {
+  const invalidCaches = [
+    () => new Response("{", { headers: { "Content-Type": "application/json" } }),
+    () => jsonResponse({ unexpected: true }),
+    () => new Response("x".repeat(2 * 1024 * 1024 + 1), { headers: { "Content-Type": "application/json" } }),
+  ];
+  for (const createCachedResponse of invalidCaches) {
+    let upstreamCalls = 0;
+    const cache = { match: async () => createCachedResponse(), put: async () => undefined } as unknown as Cache;
+    const results = await yourBittorrentProvider.search(
+      { query: "ABP-123", mode: "number" },
+      createProviderContext(source, async () => {
+        upstreamCalls += 1;
+        return jsonResponse({ status: "ok", results: [{ id: 123, name: "Fresh", magnet, url: "https://yourbittorrent.com/torrent/123" }] });
+      }, { cache }),
+    );
+    assert.equal(upstreamCalls, 1);
+    assert.equal(results[0]?.title, "Fresh");
+  }
+});
+
 test("rejects unexpected content types and invalid response envelopes", async () => {
   const wrongTypeFetcher: typeof fetch = async () => new Response("blocked", { headers: { "Content-Type": "text/html" } });
   const wrongType = yourBittorrentProvider.search({ query: "test", mode: "keyword" }, context(wrongTypeFetcher));

@@ -193,13 +193,13 @@ export const theRarBgProvider: ProviderAdapter = {
     }
     throwIfAborted(context.signal);
     if (cached) {
-      const cachedText = await readLimitedText(cached);
-      throwIfAborted(context.signal);
       try {
+        const cachedText = await readLimitedText(cached);
+        throwIfAborted(context.signal);
         return parseResults(JSON.parse(cachedText), context.source.id, context.source.name);
-      } catch (error) {
-        if (error instanceof SyntaxError) throw new Error("The RarBg returned malformed cached JSON.", { cause: error });
-        throw error;
+      } catch {
+        throwIfAborted(context.signal);
+        // Ignore malformed, oversized, or invalid cache entries and refresh upstream.
       }
     }
 

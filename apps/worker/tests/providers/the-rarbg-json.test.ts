@@ -40,6 +40,38 @@ test("drops mismatched magnets and untrusted detail URLs", async () => {
   ] });
   assert.deepEqual(await theRarBgProvider.search({ query: "test", mode: "keyword" }, context(fetcher)), []);
 });
+test("uses valid cached JSON without issuing an upstream request", async () => {
+  const cached = jsonResponse({ results: [{ infoHash: hash, name: "Cached", magnet, url: "https://therarbg.com/post-detail/123" }] });
+  const cache = { match: async () => cached.clone(), put: async () => undefined } as unknown as Cache;
+  const results = await theRarBgProvider.search(
+    { query: "ABP-123", mode: "number" },
+    createProviderContext(source, async () => { throw new Error("upstream should not be called"); }, { cache }),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Cached");
+});
+
+test("ignores malformed, invalid, and oversized cache entries and refreshes upstream", async () => {
+  const invalidCaches = [
+    () => new Response("{", { headers: { "Content-Type": "application/json" } }),
+    () => jsonResponse({ unexpected: true }),
+    () => new Response("x".repeat(2 * 1024 * 1024 + 1), { headers: { "Content-Type": "application/json" } }),
+  ];
+  for (const createCachedResponse of invalidCaches) {
+    let upstreamCalls = 0;
+    const cache = { match: async () => createCachedResponse(), put: async () => undefined } as unknown as Cache;
+    const results = await theRarBgProvider.search(
+      { query: "ABP-123", mode: "number" },
+      createProviderContext(source, async () => {
+        upstreamCalls += 1;
+        return jsonResponse({ results: [{ infoHash: hash, name: "Fresh", magnet, url: "https://therarbg.com/post-detail/123" }] });
+      }, { cache }),
+    );
+    assert.equal(upstreamCalls, 1);
+    assert.equal(results[0]?.title, "Fresh");
+  }
+});
+
 test("rejects unsupported categories and invalid JSON envelopes", async () => {
   await assert.rejects(theRarBgProvider.search({ query: "test", mode: "keyword" }, context(async () => new Response("{}"), { ...source, contentCategory: "manga" })), /does not support/);
   const invalidFetcher: typeof fetch = async () => jsonResponse({});
