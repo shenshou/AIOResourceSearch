@@ -117,6 +117,24 @@ test("drops malformed or unsupported records without inventing fields", async ()
   assert.equal(results[0]?.magnetUri, undefined);
 });
 
+test("fills the valid-result page after malformed leading records", async () => {
+  const mixed = {
+    result: "ok",
+    data: [
+      ...Array.from({ length: 20 }, (_, index) => ({
+        id: `invalid-${index}`, type: "manga", attributes: { title: { en: "Invalid" } },
+      })),
+      ...payload.data,
+    ],
+  };
+  const results = await mangaDexProvider.search(
+    { query: "Dorohedoro", mode: "keyword" },
+    context(async () => Response.json(mixed)),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Dorohedoro");
+});
+
 test("uses cached metadata without issuing an upstream request", async () => {
   const cache = {
     match: async () => new Response(JSON.stringify(payload), {
