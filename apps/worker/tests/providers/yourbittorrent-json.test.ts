@@ -70,6 +70,7 @@ test("drops invalid magnet and untrusted result links", async () => {
   const fetcher: typeof fetch = async () => jsonResponse({ status: "ok", results: [
     { id: 1, name: "Bad magnet", magnet: "magnet:?xt=urn:btih:nope", url: "https://yourbittorrent.com/torrent/1" },
     { id: 2, name: "Bad host", magnet, url: "https://yourbittorrent.com.evil.test/torrent/2" },
+    { id: 3, name: "Noncanonical port", magnet, url: "https://yourbittorrent.com:8443/torrent/3" },
   ] });
   assert.deepEqual(await yourBittorrentProvider.search({ query: "test", mode: "keyword" }, context(fetcher)), []);
 });
