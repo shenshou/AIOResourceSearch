@@ -35,16 +35,15 @@ test("rejects an untrusted detail host and unexpected feed format", async () => 
   await assert.rejects(unexpectedFormat, /unexpected feed format/);
 });
 
-test("rejects RSS payloads served with an unexpected content type", async () => {
-  const wrongTypeFetcher: typeof fetch = async () => new Response(
+test("parses a valid RSS feed even when the server labels it as plain text", async () => {
+  const fetcher: typeof fetch = async () => new Response(
     feed("https://sukebei.nyaa.net/view/123"),
     { headers: { "Content-Type": "text/plain; charset=utf-8" } },
   );
-  await assert.rejects(
-    sukebeiRssProvider.search(
-      { query: "ABP-123", mode: "number" },
-      context(wrongTypeFetcher),
-    ),
-    /unexpected RSS content type/,
+  const results = await sukebeiRssProvider.search(
+    { query: "ABP-123", mode: "number" },
+    context(fetcher),
   );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.url, "https://sukebei.nyaa.net/view/123");
 });
