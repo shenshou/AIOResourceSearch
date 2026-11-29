@@ -18,7 +18,7 @@ test("sends category-aware JSON search and maps validated torrent metadata", asy
   let requested = "";
   const fetcher: typeof fetch = async (input) => {
     requested = String(input);
-    return jsonResponse({ results: [{ infoHash: hash, name: " Example release ", magnet, url: "https://therarbg.com/post-detail/123", seeders: 12, leechers: 3, size: 2048, category: "XXX", qualityScore: 90, tags: ["jav", "1080p"], imdb: "tt1234567" }] });
+    return jsonResponse({ results: [{ infoHash: hash, name: " Example release ", magnet, url: "https://therarbg.com/post-detail/123", seeders: 12, leechers: 3, size: 2048, category: "XXX", qualityScore: 90, tags: ["jav", "1080p"], imdb: "tt1234567", resolution: "1080p", source: "WEB-DL", codec: "x265", hdr: "HDR10", audio: "AAC", releaseGroup: "ExampleGroup", proper: true, repack: false }] });
   };
   const results = await theRarBgProvider.search({ query: "ABP-123", mode: "number" }, context(fetcher));
   const url = new URL(requested);
@@ -32,6 +32,14 @@ test("sends category-aware JSON search and maps validated torrent metadata", asy
   assert.equal(results[0]?.magnetUri, magnet);
   assert.equal(results[0]?.metadata?.qualityScore, "90");
   assert.equal(results[0]?.metadata?.imdbId, "tt1234567");
+  assert.equal(results[0]?.metadata?.resolution, "1080p");
+  assert.equal(results[0]?.metadata?.source, "WEB-DL");
+  assert.equal(results[0]?.metadata?.codec, "x265");
+  assert.equal(results[0]?.metadata?.hdr, "HDR10");
+  assert.equal(results[0]?.metadata?.audio, "AAC");
+  assert.equal(results[0]?.metadata?.releaseGroup, "ExampleGroup");
+  assert.equal(results[0]?.metadata?.proper, "true");
+  assert.equal(results[0]?.metadata?.repack, "false");
 });
 test("drops mismatched magnets and untrusted detail URLs", async () => {
   const fetcher: typeof fetch = async () => jsonResponse({ results: [
