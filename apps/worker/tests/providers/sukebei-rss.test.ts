@@ -8,7 +8,7 @@ const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
 const source = { id: "sukebei", name: "Sukebei", category: "torrent" as const, contentCategory: "jav" as const, enabled: true, searchModes: ["number" as const, "keyword" as const], capabilities: ["metadata" as const, "magnet" as const], timeoutMs: 10000 };
 const context = (fetcher: typeof fetch, signal: AbortSignal = new AbortController().signal) =>
   createProviderContext(source, fetcher, { signal });
-const feed = (guid: string, link = magnet) => `<?xml version="1.0"?><rss><channel><item><title><![CDATA[Example &amp; Release]]></title><guid>${guid}</guid><link>${link}</link><pubDate>Mon, 16 Nov 2026 20:33:00 +0800</pubDate></item></channel></rss>`;
+const feed = (guid: string, link = magnet) => `<?xml version="1.0"?><rss><channel><item><title><![CDATA[Example & Release]]></title><guid>${guid}</guid><link>${link}</link><pubDate>Mon, 16 Nov 2026 20:33:00 +0800</pubDate></item></channel></rss>`;
 test("registers the public RSS adapter", () => {
   assert.equal(getProviderAdapter("sukebei-rss"), sukebeiRssProvider);
   assert.equal(sukebeiRssProvider.mechanism, "rss");
@@ -25,6 +25,7 @@ test("queries the public magnet feed and maps detail, magnet and attribution lin
   assert.equal(url.searchParams.get("limit"), "50");
   assert.equal(results.length, 1);
   assert.equal(results[0]?.url, "https://sukebei.nyaa.net/view/123");
+  assert.equal(results[0]?.title, "Example & Release");
   assert.equal(results[0]?.magnetUri, magnet);
   assert.equal(results[0]?.externalLinks?.[0]?.url, "https://sukebei.nyaa.net/?q=ABP-123");
 });

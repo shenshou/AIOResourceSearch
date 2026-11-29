@@ -1,27 +1,9 @@
 import type { ProviderAdapter, ProviderContext, NormalizedResource } from "./types";
+import { decodeXmlText } from "./xml-text";
 
 const FEED_ENDPOINT = "https://share.dmhy.org/topics/rss/rss.xml";
 const FEED_HOST = "share.dmhy.org";
 const MAX_FEED_BYTES = 2 * 1024 * 1024;
-
-function decodeXml(value: string): string {
-  const decodeCodePoint = (raw: string, radix: number): string => {
-    const codePoint = Number.parseInt(raw, radix);
-    if (!Number.isInteger(codePoint) || codePoint < 0 || codePoint > 0x10ffff ||
-        (codePoint >= 0xd800 && codePoint <= 0xdfff)) return "\uFFFD";
-    return String.fromCodePoint(codePoint);
-  };
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_match, code: string) => decodeCodePoint(code, 10))
-    .replace(/&#x([\da-f]+);/gi, (_match, code: string) => decodeCodePoint(code, 16))
-    .trim();
-}
 
 function readTag(xml: string, tagName: string): string {
   const escaped = tagName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -29,7 +11,7 @@ function readTag(xml: string, tagName: string): string {
     `<(?:[\\w.-]+:)?${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?${escaped}\\s*>`,
     "i",
   ).exec(xml);
-  return match ? decodeXml(match[1]) : "";
+  return match ? decodeXmlText(match[1]) : "";
 }
 
 function readAttribute(xml: string, tagName: string, attributeName: string): string {
@@ -38,7 +20,7 @@ function readAttribute(xml: string, tagName: string, attributeName: string): str
   const tag = new RegExp(`<(?:[\\w.-]+:)?${escapedTag}\\b([^>]*)/?>`, "i").exec(xml);
   if (!tag) return "";
   const attribute = new RegExp(`(?:^|\\s)${escapedAttribute}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag[1]);
-  return attribute ? decodeXml(attribute[1] ?? attribute[2] ?? "") : "";
+  return attribute ? decodeXmlText(attribute[1] ?? attribute[2] ?? "") : "";
 }
 
 function throwIfAborted(signal: AbortSignal): void {

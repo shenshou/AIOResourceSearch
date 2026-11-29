@@ -1,4 +1,5 @@
 import type { ProviderAdapter, ProviderContext } from "./types";
+import { decodeXmlText } from "./xml-text";
 
 const API_ENDPOINT = "https://www.torlock.com/torznab/api";
 const ALLOWED_HOSTS = new Set(["www.torlock.com", "torlock2.com"]);
@@ -11,29 +12,14 @@ function throwIfAborted(signal: AbortSignal): void {
   }
 }
 
-function decodeXml(value: string): string {
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_m, raw: string) => {
-      const n = Number.parseInt(raw, 10);
-      return Number.isInteger(n) && n >= 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : "\uFFFD";
-    })
-    .replace(/&#x([\da-f]+);/gi, (_m, raw: string) => {
-      const n = Number.parseInt(raw, 16);
-      return Number.isInteger(n) && n >= 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : "\uFFFD";
-    }).trim();
-}
-
 function readTag(xml: string, name: string): string {
   const match = new RegExp("<(?:[\\w.-]+:)?" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w.-]+:)?" + name + "\\s*>", "i").exec(xml);
-  return match ? decodeXml(match[1]) : "";
+  return match ? decodeXmlText(match[1]) : "";
 }
 
 function readAttribute(xml: string, name: string): string {
   const match = new RegExp("\\b" + name + "\\s*=\\s*([\"'])([\\s\\S]*?)\\1", "i").exec(xml);
-  return match ? decodeXml(match[2]) : "";
+  return match ? decodeXmlText(match[2]) : "";
 }
 
 function safeDetailUrl(value: string): string | null {

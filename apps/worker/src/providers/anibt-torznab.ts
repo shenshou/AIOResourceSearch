@@ -1,4 +1,5 @@
 import type { ProviderAdapter, ProviderContext } from "./types";
+import { decodeXmlText } from "./xml-text";
 
 const API_ENDPOINT = "https://anibt.net/torznab/api";
 const ALLOWED_HOST = "anibt.net";
@@ -11,39 +12,17 @@ function throwIfAborted(signal: AbortSignal): void {
   }
 }
 
-function decodeXml(value: string): string {
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_match, raw: string) => {
-      const codePoint = Number.parseInt(raw, 10);
-      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff &&
-        !(codePoint >= 0xd800 && codePoint <= 0xdfff)
-        ? String.fromCodePoint(codePoint)
-        : "\uFFFD";
-    })
-    .replace(/&#x([\da-f]+);/gi, (_match, raw: string) => {
-      const codePoint = Number.parseInt(raw, 16);
-      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff &&
-        !(codePoint >= 0xd800 && codePoint <= 0xdfff)
-        ? String.fromCodePoint(codePoint)
-        : "\uFFFD";
-    })
-    .trim();
-}
-
 function readTag(xml: string, name: string): string {
   const match = new RegExp(
     "<(?:[\\w.-]+:)?" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w.-]+:)?" + name + "\\s*>",
     "i",
   ).exec(xml);
-  return match ? decodeXml(match[1]) : "";
+  return match ? decodeXmlText(match[1]) : "";
 }
 
 function readAttribute(xml: string, name: string): string {
   const match = new RegExp("\\b" + name + "\\s*=\\s*([\"'])([\\s\\S]*?)\\1", "i").exec(xml);
-  return match ? decodeXml(match[2]) : "";
+  return match ? decodeXmlText(match[2]) : "";
 }
 
 function safeTorrentUrl(value: string): { url: string; releaseId: string } | null {
