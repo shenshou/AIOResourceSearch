@@ -101,6 +101,18 @@ test("rejects redirects and malformed feeds while accepting valid XML with a gen
   );
   assert.equal(mislabeledXml.length, 1);
 
+  const customContext = context(async () => new Response(feed(item()), {
+    headers: { "Content-Type": "application/rss+xml" },
+  }));
+  customContext.source.id = "dmhy-custom-instance";
+  customContext.source.name = "DMHY custom instance";
+  const customResults = await dmhyRssProvider.search(
+    { query: "test", mode: "keyword" },
+    customContext,
+  );
+  assert.equal(customResults[0]?.sourceId, "dmhy-custom-instance");
+  assert.equal(customResults[0]?.sourceName, "DMHY custom instance");
+
   const malformed = await dmhyRssProvider.search(
     { query: "test", mode: "keyword" },
     context(async () => new Response("<rss><channel>", { headers: { "Content-Type": "application/xml" } })),
