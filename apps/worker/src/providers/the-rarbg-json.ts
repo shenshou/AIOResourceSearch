@@ -147,8 +147,10 @@ function parseResults(payload: unknown, sourceId: string, sourceName: string) {
         metadata[key] = value.trim();
       }
     }
-    if (typeof item.proper === "boolean") metadata.proper = String(item.proper);
-    if (typeof item.repack === "boolean") metadata.repack = String(item.repack);
+    for (const [key, value] of [["proper", item.proper], ["repack", item.repack]] as const) {
+      if (typeof value === "boolean") metadata[key] = String(value);
+      else if (typeof value === "string" && value.trim() && value.length <= 40) metadata[key] = value.trim();
+    }
     if (typeof item.qualityScore === "number" && Number.isInteger(item.qualityScore) && item.qualityScore >= 0 && item.qualityScore <= 100) {
       metadata.qualityScore = String(item.qualityScore);
     }
