@@ -253,3 +253,14 @@ test("keeps live results when cache lookup and writes fail", async () => {
   assert.equal(results.length, 1);
   assert.equal(results[0]?.title, "Example scene");
 });
+
+test("uses the runtime source identity for reused Adapter registrations", async () => {
+  const base = context(async () => response({ data: [sceneFixture] }));
+  const results = await perverzijaDbProvider.search(
+    { query: "Kira Noir", mode: "keyword" },
+    { ...base, source: { ...base.source, id: "perverzija-secondary", name: "Perverzija Secondary" } },
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.sourceId, "perverzija-secondary");
+  assert.equal(results[0]?.sourceName, "Perverzija Secondary");
+});
