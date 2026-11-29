@@ -4,6 +4,7 @@ const API_ENDPOINT = "https://yourbittorrent.com/api/search.json";
 const API_HOST = "yourbittorrent.com";
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const CACHE_TTL_SECONDS = 900;
+const MAX_RESULTS = 50;
 const MAX_QUERY_LENGTH = 100;
 
 function throwIfAborted(signal: AbortSignal): void {
@@ -145,7 +146,7 @@ function parseResults(payload: unknown, source: ProviderContext["source"]) {
       ...(stats.length ? { description: stats.join(" · ") } : {}),
       ...(Object.keys(metadata).length ? { metadata } : {}),
     }];
-  });
+  }).slice(0, MAX_RESULTS);
 }
 
 /**
@@ -167,7 +168,7 @@ export const yourBittorrentProvider: ProviderAdapter = {
     const url = new URL(API_ENDPOINT);
     url.searchParams.set("q", input.query);
     url.searchParams.set("category", "7");
-    url.searchParams.set("limit", "50");
+    url.searchParams.set("limit", String(MAX_RESULTS));
 
     throwIfAborted(context.signal);
     const cacheKey = new Request(url.toString(), { method: "GET" });
