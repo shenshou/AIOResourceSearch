@@ -58,3 +58,21 @@ test("ignores an invalid cached feed and refreshes from upstream", async () => {
   assert.equal(results.length, 1);
   assert.equal(results[0]?.title, "Example Torrent");
 });
+
+test("keeps live results when cache lookup and writes fail", async () => {
+  let fetchCalls = 0;
+  const cache = {
+    match: async () => { throw new Error("cache unavailable"); },
+    put: async () => { throw new Error("cache write unavailable"); },
+  } as unknown as Cache;
+  const results = await torlockProvider.search(
+    { query: "ABP-123", mode: "number" },
+    context(async () => {
+      fetchCalls += 1;
+      return xmlResponse(feed(item()));
+    }, cache),
+  );
+  assert.equal(fetchCalls, 1);
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Example Torrent");
+});
