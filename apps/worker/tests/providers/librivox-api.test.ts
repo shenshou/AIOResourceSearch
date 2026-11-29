@@ -80,6 +80,23 @@ test("uses the official title-prefix JSON contract and maps the real first-party
   });
 });
 
+test("decodes description entities exactly once", async () => {
+  const book = {
+    ...fixture.books[0],
+    id: 999,
+    title: "Encoded description",
+    description: "A &amp; B &lt;tag&gt; &amp;lt;literal&amp;gt; &#39; &#x1F600;",
+  };
+  const results = await libriVoxProvider.search(
+    { query: "Encoded", mode: "keyword" },
+    context(async () => Response.json({ books: [book] })),
+  );
+  assert.equal(
+    results[0]?.description,
+    "A & B <tag> &lt;literal&gt; ' 😀",
+  );
+});
+
 test("drops records with invalid IDs or missing titles and rejects untrusted project hosts", async () => {
   const mixed = {
     books: [
@@ -95,6 +112,16 @@ test("drops records with invalid IDs or missing titles and rejects untrusted pro
   );
   assert.equal(results.length, 1);
   assert.equal(results[0]?.id, "librivox-52");
+  const noncanonicalPort = await libriVoxProvider.search(
+    { query: "Letters", mode: "keyword" },
+    context(async () => Response.json({
+      books: [{
+        ...fixture.books[0],
+        url_librivox: "https://librivox.org:8443/letters-of-two-brides/",
+      }],
+    })),
+  );
+  assert.deepEqual(noncanonicalPort, []);
 });
 
 test("rejects invalid envelopes, unexpected content types, and upstream redirects", async () => {
