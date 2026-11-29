@@ -1,4 +1,4 @@
-import type { ProviderAdapter } from "./types";
+import type { ProviderAdapter, ProviderContext } from "./types";
 
 const API_ENDPOINT = "https://anibt.net/torznab/api";
 const ALLOWED_HOST = "anibt.net";
@@ -95,7 +95,7 @@ async function readLimitedText(response: Response): Promise<string> {
   }
 }
 
-function parseItems(xml: string) {
+function parseItems(xml: string, source: ProviderContext["source"]) {
   if (/<(?:[\w.-]+:)?error\b/i.test(xml)) {
     const errorTag = /<(?:[\w.-]+:)?error\b[^>]*>/i.exec(xml)?.[0] ?? "";
     const code = readAttribute(errorTag, "code");
@@ -134,8 +134,8 @@ function parseItems(xml: string) {
 
     return [{
       id: torrent.releaseId,
-      sourceId: "anibt",
-      sourceName: "AniBT",
+      sourceId: source.id,
+      sourceName: source.name,
       category: "torrent" as const,
       title: title.slice(0, 500),
       // Prefer a canonical detail link supplied by the feed. If absent or
@@ -192,13 +192,9 @@ export const anibtTorznabProvider: ProviderAdapter = {
     if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES) {
       throw new Error("AniBT Torznab response exceeded the 2 MiB limit.");
     }
-    if (!/xml|rss/i.test(response.headers.get("Content-Type") ?? "")) {
-      throw new Error("AniBT returned an unexpected Torznab content type.");
-    }
-
     const xml = await readLimitedText(response);
     throwIfAborted(context.signal);
-    const results = parseItems(xml);
+    const results = parseItems(xml, context.source);
     throwIfAborted(context.signal);
     return results;
   },

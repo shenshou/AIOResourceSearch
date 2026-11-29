@@ -8,7 +8,7 @@ const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
 const feed = (items: string) => `<?xml version="1.0"?><rss><channel>${items}</channel></rss>`;
 const item = (detail = "https://www.torlock.com/torrent/123", magnetValue = magnet) => `<item><title><![CDATA[Example Torrent]]></title><guid>${detail}</guid><attr name="magneturl" value="${magnetValue}" /><attr name="seeders" value="20" /><attr name="peers" value="4" /><size>1024</size><pubDate>Mon, 16 Nov 2026 20:33:00 +0800</pubDate></item>`;
 const source = { id: "torlock", name: "Torlock", category: "torrent" as const, contentCategory: "jav" as const, enabled: true, searchModes: ["number" as const, "keyword" as const], capabilities: ["metadata" as const, "magnet" as const], timeoutMs: 10000 };
-const context = (fetcher: typeof fetch) => createProviderContext(source, fetcher);
+const context = (fetcher: typeof fetch, cache?: Cache) => createProviderContext(source, fetcher, { cache });
 test("registers Torlock Torznab adapter", () => {
   assert.equal(getProviderAdapter("torlock-torznab"), torlockProvider);
   assert.ok(torlockProvider.searchModes.includes("number"));
@@ -33,10 +33,73 @@ test("drops unsafe detail links and invalid magnets", async () => {
   const results = await torlockProvider.search({ query: "test", mode: "keyword" }, context(async () => xmlResponse(feed(item("https://evil.example/torrent/123", "magnet:?xt=urn:btih:bad")))));
   assert.deepEqual(results, []);
 });
-test("rejects invalid RSS and unexpected content types", async () => {
+test("parses valid Torznab XML with a generic MIME type and rejects non-RSS bodies", async () => {
+  const plainTextXml: typeof fetch = async () => new Response(feed(item()), {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+  const results = await torlockProvider.search(
+    { query: "ABP-123", mode: "number" },
+    context(plainTextXml),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Example Torrent");
+  assert.equal(results[0]?.magnetUri, magnet);
+
   const invalidFetcher: typeof fetch = async () => xmlResponse("<rss/>");
   const invalidFeed = torlockProvider.search({ query: "test", mode: "keyword" }, context(invalidFetcher));
   await assert.rejects(invalidFeed, /invalid Torznab RSS/);
-  const wrongType = torlockProvider.search({ query: "test", mode: "keyword" }, context(async () => new Response("blocked", { headers: { "Content-Type": "text/html" } })));
-  await assert.rejects(wrongType, /unexpected feed content type/);
+
+  const htmlFetcher: typeof fetch = async () => new Response("<html>blocked</html>", {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+  await assert.rejects(
+    torlockProvider.search({ query: "test", mode: "keyword" }, context(htmlFetcher)),
+    /invalid Torznab RSS/,
+  );
+});
+
+test("ignores an invalid cached feed and refreshes from upstream", async () => {
+  let fetchCalls = 0;
+  const cache = {
+    match: async () => xmlResponse("<rss><channel>"),
+    put: async () => {},
+  } as unknown as Cache;
+  const results = await torlockProvider.search(
+    { query: "ABP-123", mode: "number" },
+    context(async () => {
+      fetchCalls += 1;
+      return xmlResponse(feed(item()));
+    }, cache),
+  );
+  assert.equal(fetchCalls, 1);
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Example Torrent");
+});
+
+test("keeps live results when cache lookup and writes fail", async () => {
+  let fetchCalls = 0;
+  const cache = {
+    match: async () => { throw new Error("cache unavailable"); },
+    put: async () => { throw new Error("cache write unavailable"); },
+  } as unknown as Cache;
+  const results = await torlockProvider.search(
+    { query: "ABP-123", mode: "number" },
+    context(async () => {
+      fetchCalls += 1;
+      return xmlResponse(feed(item()));
+    }, cache),
+  );
+  assert.equal(fetchCalls, 1);
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Example Torrent");
+});
+
+test("uses the configured source identity for reused Adapter registrations", async () => {
+  const selectedSource = { ...source, id: "torlock-secondary", name: "Torlock Secondary" };
+  const results = await torlockProvider.search(
+    { query: "ABP-123", mode: "number" },
+    createProviderContext(selectedSource, async () => xmlResponse(feed(item()))),
+  );
+  assert.equal(results[0]?.sourceId, "torlock-secondary");
+  assert.equal(results[0]?.sourceName, "Torlock Secondary");
 });

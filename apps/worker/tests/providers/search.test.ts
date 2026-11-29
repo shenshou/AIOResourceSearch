@@ -2531,7 +2531,7 @@ test("validates generic HTML download selectors against declared source capabili
 });
 
 
-test("generic HTML adapter rejects cross-host Torrent download URLs", async () => {
+test("generic HTML adapter preserves external HTTPS Torrent download URLs", async () => {
   const results = await genericHtmlProvider.search(
     { query: "ABP-123", mode: "number" },
     {
@@ -2556,7 +2556,7 @@ test("generic HTML adapter rejects cross-host Torrent download URLs", async () =
   );
 
   assert.equal(results.length, 1);
-  assert.equal(results[0]?.torrentUrl, undefined);
+  assert.equal(results[0]?.torrentUrl, "https://other.example/file.torrent");
 });
 
 

@@ -1,4 +1,4 @@
-import type { ProviderAdapter } from "./types";
+import type { ProviderAdapter, ProviderContext } from "./types";
 
 const API_ENDPOINT = "https://meta.audiosilo.app/api/v1/works/search";
 const API_HOST = "meta.audiosilo.app";
@@ -79,7 +79,7 @@ function parseReleaseDate(value: unknown): string | undefined {
   return date;
 }
 
-function parseWork(record: WorkResult) {
+function parseWork(record: WorkResult, source: ProviderContext["source"]) {
   if (record.kind !== "work") return [];
   const id = boundedString(record.id, 120);
   const title = boundedString(record.title, 500);
@@ -99,8 +99,8 @@ function parseWork(record: WorkResult) {
 
   return [{
     id: "audiosilo-" + id,
-    sourceId: "audiosilo-meta",
-    sourceName: "AudioSilo Meta",
+    sourceId: source.id,
+    sourceName: source.name,
     category: "other-index" as const,
     contentCategory: "audiobook" as const,
     title,
@@ -111,14 +111,14 @@ function parseWork(record: WorkResult) {
   }];
 }
 
-function parseResponse(payload: unknown) {
+function parseResponse(payload: unknown, source: ProviderContext["source"]) {
   if (!payload || typeof payload !== "object" || !("results" in payload) ||
       !Array.isArray(payload.results)) {
     throw new Error("AudioSilo Meta returned an invalid works search response.");
   }
   return payload.results.slice(0, MAX_RESULTS).flatMap((record: unknown) => {
     if (!record || typeof record !== "object" || Array.isArray(record)) return [];
-    return parseWork(record as WorkResult);
+    return parseWork(record as WorkResult, source);
   });
 }
 
@@ -213,6 +213,6 @@ export const audioSiloMetaProvider: ProviderAdapter = {
       throw error;
     }
     throwIfAborted(context.signal);
-    return parseResponse(payload);
+    return parseResponse(payload, context.source);
   },
 };

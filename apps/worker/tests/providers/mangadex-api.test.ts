@@ -193,3 +193,40 @@ test("rejects upstream redirects and does not follow them", async () => {
     /HTTP 302/i,
   );
 });
+
+test("refreshes malformed and schema-invalid cached responses", async () => {
+  for (const cachedBody of ["{", JSON.stringify({ result: "error", data: [] })]) {
+    let fetchCalls = 0;
+    const cache = {
+      match: async () => new Response(cachedBody, {
+        headers: { "Content-Type": "application/json" },
+      }),
+      put: async () => {},
+    } as unknown as Cache;
+    const results = await mangaDexProvider.search(
+      { query: "Dorohedoro", mode: "keyword" },
+      context(async () => {
+        fetchCalls += 1;
+        return new Response(JSON.stringify(payload), {
+          headers: { "Content-Type": "application/json" },
+        });
+      }, cache),
+    );
+    assert.equal(fetchCalls, 1);
+    assert.equal(results.length, 1);
+    assert.equal(results[0]?.title, "Dorohedoro");
+  }
+});
+
+test("uses the runtime source identity for reused Adapter registrations", async () => {
+  const base = context(async () => new Response(JSON.stringify(payload), {
+    headers: { "Content-Type": "application/json" },
+  }));
+  const results = await mangaDexProvider.search(
+    { query: "Dorohedoro", mode: "keyword" },
+    { ...base, source: { ...base.source, id: "mangadex-secondary", name: "MangaDex Secondary" } },
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.sourceId, "mangadex-secondary");
+  assert.equal(results[0]?.sourceName, "MangaDex Secondary");
+});

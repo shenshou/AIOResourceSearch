@@ -232,3 +232,40 @@ test("rejects oversized declared response bodies", async () => {
     /size limit/i,
   );
 });
+
+test("refreshes malformed and schema-invalid cached responses", async () => {
+  for (const cachedBody of ["{", JSON.stringify({ artists: [] })]) {
+    let fetchCalls = 0;
+    const cache = {
+      match: async () => new Response(cachedBody, {
+        headers: { "Content-Type": "application/json" },
+      }),
+      put: async () => {},
+    } as unknown as Cache;
+    const results = await musicBrainzProvider.search(
+      { query: "Main Tenance", mode: "keyword" },
+      context(async () => {
+        fetchCalls += 1;
+        return new Response(JSON.stringify(payload), {
+          headers: { "Content-Type": "application/json" },
+        });
+      }, cache),
+    );
+    assert.equal(fetchCalls, 1);
+    assert.equal(results.length, 1);
+    assert.equal(results[0]?.title, "Main Tenance");
+  }
+});
+
+test("uses the runtime source identity for reused Adapter registrations", async () => {
+  const base = context(async () => new Response(JSON.stringify(payload), {
+    headers: { "Content-Type": "application/json" },
+  }));
+  const results = await musicBrainzProvider.search(
+    { query: "Main Tenance", mode: "keyword" },
+    { ...base, source: { ...base.source, id: "musicbrainz-secondary", name: "MusicBrainz Secondary" } },
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.sourceId, "musicbrainz-secondary");
+  assert.equal(results[0]?.sourceName, "MusicBrainz Secondary");
+});

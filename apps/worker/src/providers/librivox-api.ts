@@ -1,4 +1,4 @@
-import type { ProviderAdapter } from "./types";
+import type { ProviderAdapter, ProviderContext } from "./types";
 
 const API_ENDPOINT = "https://librivox.org/api/feed/audiobooks/";
 const API_HOST = "librivox.org";
@@ -98,7 +98,7 @@ function numericMetadata(value: unknown, max: number): string | undefined {
   return Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= max ? String(parsed) : undefined;
 }
 
-function parseBook(record: LibriVoxBook) {
+function parseBook(record: LibriVoxBook, source: ProviderContext["source"]) {
   const id = numericMetadata(record.id, 2_000_000_000);
   const title = boundedString(record.title, 500);
   const url = canonicalProjectUrl(record.url_librivox);
@@ -126,8 +126,8 @@ function parseBook(record: LibriVoxBook) {
   const description = plainText(record.description);
   return [{
     id: "librivox-" + id,
-    sourceId: "librivox",
-    sourceName: "LibriVox",
+    sourceId: source.id,
+    sourceName: source.name,
     category: "other-index" as const,
     contentCategory: "audiobook" as const,
     title,
@@ -138,14 +138,14 @@ function parseBook(record: LibriVoxBook) {
   }];
 }
 
-function parseResponse(payload: unknown) {
+function parseResponse(payload: unknown, source: ProviderContext["source"]) {
   if (!payload || typeof payload !== "object" || !("books" in payload) ||
       !Array.isArray(payload.books)) {
     throw new Error("LibriVox returned an invalid audiobook search response.");
   }
   return payload.books.slice(0, MAX_RESULTS).flatMap((record: unknown) => {
     if (!record || typeof record !== "object" || Array.isArray(record)) return [];
-    return parseBook(record as LibriVoxBook);
+    return parseBook(record as LibriVoxBook, source);
   });
 }
 
@@ -241,6 +241,6 @@ export const libriVoxProvider: ProviderAdapter = {
       throw error;
     }
     throwIfAborted(context.signal);
-    return parseResponse(payload);
+    return parseResponse(payload, context.source);
   },
 };

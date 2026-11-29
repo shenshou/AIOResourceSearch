@@ -1,9 +1,10 @@
-import type { ProviderAdapter } from "./types";
+import type { ProviderAdapter, ProviderContext } from "./types";
 
 const API_ENDPOINT = "https://yourbittorrent.com/api/search.json";
 const API_HOST = "yourbittorrent.com";
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const CACHE_TTL_SECONDS = 900;
+const MAX_QUERY_LENGTH = 100;
 
 function throwIfAborted(signal: AbortSignal): void {
   if (signal.aborted) {
@@ -21,6 +22,12 @@ interface TorrentRecord {
   seeds?: unknown;
   peers?: unknown;
   verified?: unknown;
+  infohash?: unknown;
+  category?: unknown;
+  category_id?: unknown;
+  size_bytes?: unknown;
+  added?: unknown;
+  added_iso?: unknown;
 }
 
 function safeSiteUrl(value: unknown, pathPrefix: string): string | null {
@@ -77,7 +84,7 @@ async function readLimitedText(response: Response): Promise<string> {
   }
 }
 
-function parseResults(payload: unknown) {
+function parseResults(payload: unknown, source: ProviderContext["source"]) {
   if (typeof payload !== "object" || payload === null || !("status" in payload) ||
       payload.status !== "ok" || !("results" in payload) || !Array.isArray(payload.results)) {
     throw new Error("YourBittorrent returned an invalid JSON response.");
@@ -97,6 +104,27 @@ function parseResults(payload: unknown) {
     if (!id || !title || title.length > 500 || !detailUrl || !magnetUri) return [];
 
     const torrentUrl = safeSiteUrl(item.torrent_file, "/down/");
+    const metadata: Record<string, string> = {};
+    if (typeof item.infohash === "string" && /^[a-f0-9]{40}$/i.test(item.infohash)) {
+      metadata.infoHash = item.infohash.toLowerCase();
+    }
+    if (typeof item.category === "string" && item.category.trim() && item.category.length <= 80) {
+      metadata.category = item.category.trim();
+    }
+    if (typeof item.category_id === "number" && Number.isSafeInteger(item.category_id) && item.category_id > 0) {
+      metadata.categoryId = String(item.category_id);
+    }
+    if (typeof item.size_bytes === "number" && Number.isSafeInteger(item.size_bytes) && item.size_bytes >= 0) {
+      metadata.sizeBytes = String(item.size_bytes);
+    }
+    if (typeof item.added === "number" && Number.isSafeInteger(item.added) &&
+        item.added > 0 && item.added < 4_102_444_800) {
+      metadata.addedAt = new Date(item.added * 1000).toISOString();
+    }
+    if (typeof item.added_iso === "string" && item.added_iso.length <= 40 &&
+        Number.isFinite(Date.parse(item.added_iso))) {
+      metadata.addedAtSource = item.added_iso;
+    }
     const stats = [
       typeof item.size === "string" && item.size.length <= 40 ? "Size: " + item.size : "",
       typeof item.seeds === "number" && Number.isInteger(item.seeds) && item.seeds >= 0 ? "Seeds: " + item.seeds : "",
@@ -106,14 +134,15 @@ function parseResults(payload: unknown) {
 
     return [{
       id,
-      sourceId: "yourbittorrent",
-      sourceName: "YourBittorrent",
+      sourceId: source.id,
+      sourceName: source.name,
       category: "torrent" as const,
       title,
       url: detailUrl,
       magnetUri,
       ...(torrentUrl ? { torrentUrl } : {}),
       ...(stats.length ? { description: stats.join(" · ") } : {}),
+      ...(Object.keys(metadata).length ? { metadata } : {}),
     }];
   });
 }
@@ -131,6 +160,9 @@ export const yourBittorrentProvider: ProviderAdapter = {
   capabilities: ["metadata", "magnet", "torrent"],
   searchModes: ["number", "keyword"],
   async search(input, context) {
+    if (input.query.length > MAX_QUERY_LENGTH) {
+      throw new Error("YourBittorrent query exceeds the 100-character API limit.");
+    }
     const url = new URL(API_ENDPOINT);
     url.searchParams.set("q", input.query);
     url.searchParams.set("category", "7");
@@ -148,9 +180,14 @@ export const yourBittorrentProvider: ProviderAdapter = {
     }
     throwIfAborted(context.signal);
     if (cached) {
-      const cachedText = await readLimitedText(cached);
-      throwIfAborted(context.signal);
-      return parseResults(JSON.parse(cachedText));
+      try {
+        const cachedText = await readLimitedText(cached);
+        throwIfAborted(context.signal);
+        return parseResults(JSON.parse(cachedText), context.source);
+      } catch {
+        throwIfAborted(context.signal);
+        // Ignore malformed, oversized, or invalid cache entries and refresh upstream.
+      }
     }
 
     const response = await context.fetch(url.toString(), {
@@ -190,7 +227,7 @@ export const yourBittorrentProvider: ProviderAdapter = {
       throw error;
     }
 
-    const results = parseResults(payload);
+    const results = parseResults(payload, context.source);
     throwIfAborted(context.signal);
     if (context.cache) {
       try {

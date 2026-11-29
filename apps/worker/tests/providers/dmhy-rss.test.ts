@@ -54,8 +54,8 @@ test("uses the official HTTPS keyword RSS endpoint and maps result metadata", as
   assert.equal(results.length, 1);
   assert.deepEqual(results[0], {
     id: "731088",
-    sourceId: "dmhy-rss",
-    sourceName: "動漫花園 (DMHY)",
+    sourceId: "dmhy",
+    sourceName: "動漫花園",
     category: "torrent",
     contentCategory: "anime",
     title: "[字幕组] 示例动画 [01][1080p]",
@@ -81,7 +81,7 @@ test("drops entries with an untrusted detail host or invalid magnet", async () =
   assert.deepEqual(results, []);
 });
 
-test("rejects redirects, unexpected content types, and malformed feeds", async () => {
+test("rejects redirects and malformed feeds while accepting valid XML with a generic MIME type", async () => {
   const redirect = await dmhyRssProvider.search(
     { query: "test", mode: "keyword" },
     context(async () => new Response(null, { status: 302, headers: { Location: "https://evil.example/feed" } })),
@@ -92,7 +92,14 @@ test("rejects redirects, unexpected content types, and malformed feeds", async (
     { query: "test", mode: "keyword" },
     context(async () => new Response("<html>blocked</html>", { headers: { "Content-Type": "text/html" } })),
   ).catch((error: unknown) => error);
-  assert.match(String(html), /unexpected RSS content type/);
+  assert.match(String(html), /invalid RSS document/);
+
+
+  const mislabeledXml = await dmhyRssProvider.search(
+    { query: "test", mode: "keyword" },
+    context(async () => new Response(feed(item()), { headers: { "Content-Type": "text/plain" } })),
+  );
+  assert.equal(mislabeledXml.length, 1);
 
   const malformed = await dmhyRssProvider.search(
     { query: "test", mode: "keyword" },

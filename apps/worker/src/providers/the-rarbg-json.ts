@@ -33,6 +33,14 @@ interface TorrentRecord {
   qualityScore?: unknown;
   tags?: unknown;
   url?: unknown;
+  resolution?: unknown;
+  source?: unknown;
+  codec?: unknown;
+  hdr?: unknown;
+  audio?: unknown;
+  releaseGroup?: unknown;
+  proper?: unknown;
+  repack?: unknown;
 }
 
 function throwIfAborted(signal: AbortSignal): void {
@@ -127,6 +135,22 @@ function parseResults(payload: unknown, sourceId: string, sourceName: string) {
 
     const metadata: Record<string, string> = { infoHash };
     if (typeof item.category === "string" && item.category.length <= 40) metadata.category = item.category;
+    for (const [key, value] of [
+      ["resolution", item.resolution],
+      ["source", item.source],
+      ["codec", item.codec],
+      ["hdr", item.hdr],
+      ["audio", item.audio],
+      ["releaseGroup", item.releaseGroup],
+    ] as const) {
+      if (typeof value === "string" && value.trim() && value.length <= 100) {
+        metadata[key] = value.trim();
+      }
+    }
+    for (const [key, value] of [["proper", item.proper], ["repack", item.repack]] as const) {
+      if (typeof value === "boolean") metadata[key] = String(value);
+      else if (typeof value === "string" && value.trim() && value.length <= 40) metadata[key] = value.trim();
+    }
     if (typeof item.qualityScore === "number" && Number.isInteger(item.qualityScore) && item.qualityScore >= 0 && item.qualityScore <= 100) {
       metadata.qualityScore = String(item.qualityScore);
     }
@@ -193,13 +217,13 @@ export const theRarBgProvider: ProviderAdapter = {
     }
     throwIfAborted(context.signal);
     if (cached) {
-      const cachedText = await readLimitedText(cached);
-      throwIfAborted(context.signal);
       try {
+        const cachedText = await readLimitedText(cached);
+        throwIfAborted(context.signal);
         return parseResults(JSON.parse(cachedText), context.source.id, context.source.name);
-      } catch (error) {
-        if (error instanceof SyntaxError) throw new Error("The RarBg returned malformed cached JSON.", { cause: error });
-        throw error;
+      } catch {
+        throwIfAborted(context.signal);
+        // Ignore malformed, oversized, or invalid cache entries and refresh upstream.
       }
     }
 

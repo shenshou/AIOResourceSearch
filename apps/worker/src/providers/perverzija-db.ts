@@ -257,7 +257,7 @@ function sceneDescription(scene: SceneRecord): string | undefined {
   return description || undefined;
 }
 
-function parseScenes(payload: unknown) {
+function parseScenes(payload: unknown, source: ProviderContext["source"]) {
   if (!isScenesEnvelope(payload)) {
     throw new Error("Perverzija DB returned an invalid JSON response.");
   }
@@ -283,8 +283,8 @@ function parseScenes(payload: unknown) {
     const description = sceneDescription(scene);
     return [{
       id: String(scene.id),
-      sourceId: "perverzija-db",
-      sourceName: "Perverzija DB",
+      sourceId: source.id,
+      sourceName: source.name,
       category: "other-index" as const,
       title: scene.title.trim(),
       url: pageUrl,
@@ -316,6 +316,6 @@ export const perverzijaDbProvider: ProviderAdapter = {
     url.searchParams.set("per_page", "50");
 
     const payload = await fetchJson(url.toString(), context);
-    return parseScenes(payload);
+    return parseScenes(payload, context.source);
   },
 };

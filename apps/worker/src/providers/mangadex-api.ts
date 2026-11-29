@@ -1,4 +1,4 @@
-import type { ProviderAdapter } from "./types";
+import type { ProviderAdapter, ProviderContext } from "./types";
 
 const API_ENDPOINT = "https://api.mangadex.org/manga";
 const API_HOST = "api.mangadex.org";
@@ -56,7 +56,7 @@ function parseTags(value: unknown): string[] {
   }).slice(0, 20);
 }
 
-function parseManga(record: MangaDexRecord) {
+function parseManga(record: MangaDexRecord, source: ProviderContext["source"]) {
   if (record.type !== "manga" || !validMangaId(record.id) ||
       !record.attributes || typeof record.attributes !== "object") return [];
 
@@ -87,8 +87,8 @@ function parseManga(record: MangaDexRecord) {
   const description = localizedText(attributes.description);
   return [{
     id: record.id,
-    sourceId: "mangadex",
-    sourceName: "MangaDex",
+    sourceId: source.id,
+    sourceName: source.name,
     category: "other-index" as const,
     contentCategory: "manga" as const,
     title,
@@ -99,14 +99,14 @@ function parseManga(record: MangaDexRecord) {
   }];
 }
 
-function parseResponse(payload: unknown) {
+function parseResponse(payload: unknown, source: ProviderContext["source"]) {
   if (!payload || typeof payload !== "object" || !("result" in payload) ||
       payload.result !== "ok" || !("data" in payload) || !Array.isArray(payload.data)) {
     throw new Error("MangaDex returned an invalid search response.");
   }
   return payload.data.slice(0, MAX_RESULTS).flatMap((record: unknown) => {
     if (!record || typeof record !== "object") return [];
-    return parseManga(record as MangaDexRecord);
+    return parseManga(record as MangaDexRecord, source);
   });
 }
 
@@ -167,9 +167,14 @@ export const mangaDexProvider: ProviderAdapter = {
     }
     throwIfAborted(context.signal);
     if (cached) {
-      const cachedText = await readLimitedText(cached);
-      throwIfAborted(context.signal);
-      return parseResponse(JSON.parse(cachedText));
+      try {
+        const cachedText = await readLimitedText(cached);
+        throwIfAborted(context.signal);
+        return parseResponse(JSON.parse(cachedText), context.source);
+      } catch {
+        throwIfAborted(context.signal);
+        // Ignore malformed, oversized, or invalid cached responses and refresh upstream.
+      }
     }
 
     const response = await context.fetch(url.toString(), {
@@ -210,7 +215,7 @@ export const mangaDexProvider: ProviderAdapter = {
       throw error;
     }
     throwIfAborted(context.signal);
-    const results = parseResponse(payload);
+    const results = parseResponse(payload, context.source);
     if (context.cache) {
       try {
         await context.cache.put(cacheKey, new Response(JSON.stringify(payload), {

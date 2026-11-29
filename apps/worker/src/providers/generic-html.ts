@@ -69,7 +69,15 @@ function validMagnet(value: string | undefined): string | undefined {
 
 function validTorrentUrl(value: string | undefined, baseUrl: URL): string | undefined {
   if (!value || value.length > 4096) return undefined;
-  return resolvePageUrl(value, baseUrl) ?? undefined;
+  try {
+    const url = new URL(value, baseUrl);
+    // Torrent files are often hosted on a source's CDN or download domain.
+    // They are returned as user-facing links only; the Worker never fetches them.
+    if (url.protocol !== "https:" || url.username || url.password) return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
 }
 
 function validEd2k(value: string | undefined): string | undefined {

@@ -18,7 +18,7 @@ test("sends category-aware JSON search and maps validated torrent metadata", asy
   let requested = "";
   const fetcher: typeof fetch = async (input) => {
     requested = String(input);
-    return jsonResponse({ results: [{ infoHash: hash, name: " Example release ", magnet, url: "https://therarbg.com/post-detail/123", seeders: 12, leechers: 3, size: 2048, category: "XXX", qualityScore: 90, tags: ["jav", "1080p"], imdb: "tt1234567" }] });
+    return jsonResponse({ results: [{ infoHash: hash, name: " Example release ", magnet, url: "https://therarbg.com/post-detail/123", seeders: 12, leechers: 3, size: 2048, category: "XXX", qualityScore: 90, tags: ["jav", "1080p"], imdb: "tt1234567", resolution: "1080p", source: "WEB-DL", codec: "x265", hdr: "HDR10", audio: "AAC", releaseGroup: "ExampleGroup", proper: true, repack: false }] });
   };
   const results = await theRarBgProvider.search({ query: "ABP-123", mode: "number" }, context(fetcher));
   const url = new URL(requested);
@@ -32,6 +32,14 @@ test("sends category-aware JSON search and maps validated torrent metadata", asy
   assert.equal(results[0]?.magnetUri, magnet);
   assert.equal(results[0]?.metadata?.qualityScore, "90");
   assert.equal(results[0]?.metadata?.imdbId, "tt1234567");
+  assert.equal(results[0]?.metadata?.resolution, "1080p");
+  assert.equal(results[0]?.metadata?.source, "WEB-DL");
+  assert.equal(results[0]?.metadata?.codec, "x265");
+  assert.equal(results[0]?.metadata?.hdr, "HDR10");
+  assert.equal(results[0]?.metadata?.audio, "AAC");
+  assert.equal(results[0]?.metadata?.releaseGroup, "ExampleGroup");
+  assert.equal(results[0]?.metadata?.proper, "true");
+  assert.equal(results[0]?.metadata?.repack, "false");
 });
 test("drops mismatched magnets and untrusted detail URLs", async () => {
   const fetcher: typeof fetch = async () => jsonResponse({ results: [
@@ -40,9 +48,59 @@ test("drops mismatched magnets and untrusted detail URLs", async () => {
   ] });
   assert.deepEqual(await theRarBgProvider.search({ query: "test", mode: "keyword" }, context(fetcher)), []);
 });
+test("uses valid cached JSON without issuing an upstream request", async () => {
+  const cached = jsonResponse({ results: [{ infoHash: hash, name: "Cached", magnet, url: "https://therarbg.com/post-detail/123" }] });
+  const cache = { match: async () => cached.clone(), put: async () => undefined } as unknown as Cache;
+  const results = await theRarBgProvider.search(
+    { query: "ABP-123", mode: "number" },
+    createProviderContext(source, async () => { throw new Error("upstream should not be called"); }, { cache }),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Cached");
+});
+
+test("ignores malformed, invalid, and oversized cache entries and refreshes upstream", async () => {
+  const invalidCaches = [
+    () => new Response("{", { headers: { "Content-Type": "application/json" } }),
+    () => jsonResponse({ unexpected: true }),
+    () => new Response("x".repeat(2 * 1024 * 1024 + 1), { headers: { "Content-Type": "application/json" } }),
+  ];
+  for (const createCachedResponse of invalidCaches) {
+    let upstreamCalls = 0;
+    const cache = { match: async () => createCachedResponse(), put: async () => undefined } as unknown as Cache;
+    const results = await theRarBgProvider.search(
+      { query: "ABP-123", mode: "number" },
+      createProviderContext(source, async () => {
+        upstreamCalls += 1;
+        return jsonResponse({ results: [{ infoHash: hash, name: "Fresh", magnet, url: "https://therarbg.com/post-detail/123" }] });
+      }, { cache }),
+    );
+    assert.equal(upstreamCalls, 1);
+    assert.equal(results[0]?.title, "Fresh");
+  }
+});
+
 test("rejects unsupported categories and invalid JSON envelopes", async () => {
   await assert.rejects(theRarBgProvider.search({ query: "test", mode: "keyword" }, context(async () => new Response("{}"), { ...source, contentCategory: "manga" })), /does not support/);
   const invalidFetcher: typeof fetch = async () => jsonResponse({});
   const invalidEnvelope = theRarBgProvider.search({ query: "test", mode: "keyword" }, context(invalidFetcher));
   await assert.rejects(invalidEnvelope, /invalid JSON response/);
+});
+
+test("keeps live results when cache lookup and writes fail", async () => {
+  let fetchCalls = 0;
+  const cache = {
+    match: async () => { throw new Error("cache unavailable"); },
+    put: async () => { throw new Error("cache write unavailable"); },
+  } as unknown as Cache;
+  const results = await theRarBgProvider.search(
+    { query: "ABP-123", mode: "number" },
+    createProviderContext(source, async () => {
+      fetchCalls += 1;
+      return jsonResponse({ results: [{ infoHash: hash, name: "Fresh", magnet, url: "https://therarbg.com/post-detail/123" }] });
+    }, { cache }),
+  );
+  assert.equal(fetchCalls, 1);
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Fresh");
 });

@@ -43,3 +43,49 @@ test("rejects cross-origin templates, redirects, and missing capability selector
   const missingSelector = genericHtmlProvider.search({ query: "test", mode: "keyword" }, context(async () => new Response("<html/>", { headers: { "Content-Type": "text/html" } }), { ...baseSource, htmlSelectors: { result: ".r", title: ".t", link: "a" } }));
   await assert.rejects(missingSelector, /matching optional-field selectors/);
 });
+
+test("preserves HTTPS torrent links hosted on an external CDN", async () => {
+  const source: SourceDefinition = {
+    ...baseSource,
+    capabilities: ["metadata", "torrent"],
+    htmlSelectors: { ...baseSource.htmlSelectors, magnet: undefined, torrent: "a.download" },
+  };
+  const externalTorrent = "https://cdn.example.net/files/release.torrent?token=public";
+  const results = await genericHtmlProvider.search(
+    { query: "ABP-123", mode: "number" },
+    createProviderContext(
+      source,
+      async () => new Response("<html>fixture</html>", { headers: { "Content-Type": "text/html" } }),
+      { parseHtml: async () => [{
+        title: "CDN-hosted release",
+        url: "/detail/123",
+        torrentUrl: externalTorrent,
+      }] },
+    ),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.torrentUrl, externalTorrent);
+  assert.deepEqual(results[0]?.resourceLinks, [{ type: "torrent", url: externalTorrent }]);
+});
+
+test("rejects insecure or credential-bearing external torrent links", async () => {
+  const source: SourceDefinition = {
+    ...baseSource,
+    capabilities: ["metadata", "torrent"],
+    htmlSelectors: { ...baseSource.htmlSelectors, magnet: undefined, torrent: "a.download" },
+  };
+  for (const torrentUrl of [
+    "http://cdn.example.net/files/release.torrent",
+    "https://user:password@cdn.example.net/files/release.torrent",
+  ]) {
+    const results = await genericHtmlProvider.search(
+      { query: "ABP-123", mode: "number" },
+      createProviderContext(
+        source,
+        async () => new Response("<html>fixture</html>", { headers: { "Content-Type": "text/html" } }),
+        { parseHtml: async () => [{ title: "Release", url: "/detail/123", torrentUrl }] },
+      ),
+    );
+    assert.equal(results[0]?.torrentUrl, undefined);
+  }
+});

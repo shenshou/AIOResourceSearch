@@ -1,4 +1,4 @@
-import type { ProviderAdapter, NormalizedResource } from "./types";
+import type { ProviderAdapter, ProviderContext, NormalizedResource } from "./types";
 
 const FEED_ENDPOINT = "https://share.dmhy.org/topics/rss/rss.xml";
 const FEED_HOST = "share.dmhy.org";
@@ -95,7 +95,7 @@ function validMagnet(value: string): string | null {
   }
 }
 
-function parseItems(xml: string, query: string): NormalizedResource[] {
+function parseItems(xml: string, query: string, source: ProviderContext["source"]): NormalizedResource[] {
   if (!/<rss\b[^>]*>[\s\S]*<channel\b[^>]*>/i.test(xml) ||
       !/<\/channel\s*>[\s\S]*<\/rss\s*>/i.test(xml)) {
     throw new Error("DMHY returned an invalid RSS document.");
@@ -123,8 +123,8 @@ function parseItems(xml: string, query: string): NormalizedResource[] {
 
     return [{
       id,
-      sourceId: "dmhy-rss",
-      sourceName: "動漫花園 (DMHY)",
+      sourceId: source.id,
+      sourceName: source.name,
       category: "torrent" as const,
       contentCategory: "anime" as const,
       title,
@@ -170,15 +170,10 @@ export const dmhyRssProvider: ProviderAdapter = {
     if (Number.isFinite(declaredLength) && declaredLength > MAX_FEED_BYTES) {
       throw new Error("DMHY RSS response exceeded the size limit.");
     }
-    const contentType = (response.headers.get("Content-Type") ?? "").toLowerCase();
-    if (!["application/rss+xml", "application/xml", "text/xml"].some((type) => contentType.includes(type))) {
-      throw new Error("DMHY returned an unexpected RSS content type.");
-    }
-
     const xml = await readLimitedText(response);
     if (context.signal.aborted) {
       throw context.signal.reason ?? new DOMException("Provider request was cancelled.", "AbortError");
     }
-    return parseItems(xml, input.query);
+    return parseItems(xml, input.query, context.source);
   },
 };

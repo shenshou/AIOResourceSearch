@@ -42,3 +42,24 @@ test("rejects empty query, oversized UTF-8 query and protocol errors", async () 
   const protocolError = anibtTorznabProvider.search({ query: "test", mode: "keyword" }, context(protocolFetcher));
   await assert.rejects(protocolError, /protocol error 100/);
 });
+
+test("parses valid Torznab XML even when the upstream MIME type is generic", async () => {
+  const results = await anibtTorznabProvider.search(
+    { query: "葬送のフリーレン", mode: "keyword" },
+    context(async () => new Response(feed(item()), {
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    })),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.id, "rel_12345");
+});
+
+test("uses the configured source identity for reused Adapter registrations", async () => {
+  const selectedSource = { ...source, id: "anibt-secondary", name: "AniBT Secondary" };
+  const results = await anibtTorznabProvider.search(
+    { query: "test", mode: "keyword" },
+    createProviderContext(selectedSource, async () => xmlResponse(feed(item()))),
+  );
+  assert.equal(results[0]?.sourceId, "anibt-secondary");
+  assert.equal(results[0]?.sourceName, "AniBT Secondary");
+});

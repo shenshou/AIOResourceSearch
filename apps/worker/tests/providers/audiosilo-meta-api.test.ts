@@ -206,3 +206,16 @@ test("honors cancellation before issuing the API request", async () => {
     /cancelled/i,
   );
 });
+
+test("uses the runtime source identity for reused Adapter registrations", async () => {
+  const base = context(async () => new Response(JSON.stringify(fixture), {
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+  }));
+  const results = await audioSiloMetaProvider.search(
+    { query: "Project Hail Mary", mode: "keyword" },
+    { ...base, source: { ...base.source, id: "audiosilo-secondary", name: "AudioSilo Secondary" } },
+  );
+  assert.ok(results.length > 0);
+  assert.equal(results[0]?.sourceId, "audiosilo-secondary");
+  assert.equal(results[0]?.sourceName, "AudioSilo Secondary");
+});
