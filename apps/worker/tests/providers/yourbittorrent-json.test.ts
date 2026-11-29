@@ -30,6 +30,19 @@ test("sends adult-category query and maps torrent results", async () => {
   assert.equal(results[0]?.torrentUrl, "https://yourbittorrent.com/down/123");
   assert.match(results[0]?.description ?? "", /Verified/);
 });
+test("uses the configured Provider source identity instead of a hard-coded catalog ID", async () => {
+  const customSource = { ...source, id: "yourbittorrent-custom", name: "YourBittorrent Custom" };
+  const results = await yourBittorrentProvider.search(
+    { query: "ABP-123", mode: "keyword" },
+    createProviderContext(customSource, async () => jsonResponse({
+      status: "ok",
+      results: [{ id: 123, name: "Configured identity", magnet, url: "https://yourbittorrent.com/torrent/123" }],
+    })),
+  );
+  assert.equal(results[0]?.sourceId, "yourbittorrent-custom");
+  assert.equal(results[0]?.sourceName, "YourBittorrent Custom");
+});
+
 test("drops invalid magnet and untrusted result links", async () => {
   const fetcher: typeof fetch = async () => jsonResponse({ status: "ok", results: [
     { id: 1, name: "Bad magnet", magnet: "magnet:?xt=urn:btih:nope", url: "https://yourbittorrent.com/torrent/1" },
