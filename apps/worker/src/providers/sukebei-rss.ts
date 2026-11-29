@@ -163,6 +163,11 @@ export const sukebeiRssProvider: ProviderAdapter = {
       throw new Error("Sukebei RSS response exceeded the size limit.");
     }
 
+    const contentType = (response.headers.get("Content-Type") ?? "").toLowerCase();
+    if (!["application/rss+xml", "application/xml", "text/xml"].some((type) => contentType.includes(type))) {
+      throw new Error("Sukebei returned an unexpected RSS content type.");
+    }
+
     const xml = await readTextLimited(response, MAX_FEED_BYTES);
     throwIfAborted(context.signal);
     if (!/<rss\b/i.test(xml)) {
