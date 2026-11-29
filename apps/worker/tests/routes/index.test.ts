@@ -575,6 +575,32 @@ test("disabled sources can be tested without enabling or persisting them, while 
   }
 });
 
+test("source diagnostics fail closed when a configured Worker Secret is missing", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetched = false;
+  globalThis.fetch = async () => {
+    fetched = true;
+    return new Response(JSON.stringify({ data: [] }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  try {
+    const credentialSource = {
+      ...adminTestSource,
+      credentialBinding: "SOURCE_CREDENTIAL_TEST",
+    };
+    const env = createEnv(adminTestValues(credentialSource), { adminToken: "test-secret" });
+    const response = await worker.fetch(adminTestRequest("perverzija-source/test-connection"), env);
+    assert.equal(response.status, 409);
+    assert.equal(((await readJson(response)).error as Record<string, unknown>).code, "credential_unavailable");
+    assert.equal(fetched, false);
+    assert.equal(env.__writes.length, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("connection test executes one bounded Provider smoke search and returns at most three samples without KV writes", async () => {
   const originalFetch = globalThis.fetch;
   const requested: string[] = [];
@@ -605,6 +631,35 @@ test("connection test executes one bounded Provider smoke search and returns at 
     assert.equal(typeof body.elapsedMs, "number");
     assert.equal(requested.length, 1);
     assert.match(requested[0], /api\.perverzija\.com\/v1\/scenes\?q=/);
+    assert.equal(env.__writes.length, 0);
+    assert.equal(env.__store.get("sources:config:v1"), sourceConfigBefore);
+    assert.equal(env.__store.get("adapters:config:v1"), adapterConfigBefore);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("connection test treats a valid empty upstream response as a successful smoke check", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    return new Response(JSON.stringify({ data: [] }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  try {
+    const env = createEnv(adminTestValues(), { adminToken: "test-secret" });
+    const sourceConfigBefore = env.__store.get("sources:config:v1");
+    const adapterConfigBefore = env.__store.get("adapters:config:v1");
+    const response = await worker.fetch(adminTestRequest("perverzija-source/test-connection"), env);
+    assert.equal(response.status, 200);
+    const body = await readJson(response);
+    assert.equal(body.status, "success");
+    assert.equal(body.resultCount, 0);
+    assert.deepEqual(body.sampleResults, []);
+    assert.equal(fetchCalls, 1);
     assert.equal(env.__writes.length, 0);
     assert.equal(env.__store.get("sources:config:v1"), sourceConfigBefore);
     assert.equal(env.__store.get("adapters:config:v1"), adapterConfigBefore);
