@@ -21,9 +21,10 @@ The adapter sends:
 GET /api/search.json?q=<encoded-query>&category=7&limit=50
 \`\`\`
 
-- Uses the official documented JSON API for websites/apps/scripts.
+- Uses the official documented JSON API for websites/apps/scripts; the query is limited to the API maximum of 100 characters.
 - No account or API key is required.
 - Maps the result name, detail page, Magnet URI, optional torrent file URL, size, seeders, peers, and verified flag.
+- Preserves the documented `infohash`, category name/ID, byte size, and index timestamps in `metadata` when those optional fields are valid. Index timestamps are not represented as media release dates.
 - Does not map \`added_iso\` to release date: it is the time the torrent was indexed, not the media release date.
 - Validates detail and torrent URLs against the official \`yourbittorrent.com\` host and expected paths.
 - Validates Magnet URIs for a BitTorrent infohash.
@@ -40,8 +41,8 @@ This project does not automate whitelisting, rotate proxies, spoof clients, or b
 ## Tests and verification boundary
 
 Fixture-based tests cover:
-- API endpoint, query, Adult category 7, and limit;
-- metadata, detail, Magnet and torrent-file mapping;
+- API endpoint, query, Adult category 7, result limit, and the 100-character query boundary;
+- metadata, detail, Magnet and torrent-file mapping, including optional index metadata;
 - cache hit and 15-minute cache response;
 - rejection of untrusted detail/torrent URLs;
 - malformed JSON and no automatic retry on server errors.
