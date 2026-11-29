@@ -59,7 +59,7 @@ function canonicalDetailUrl(value: string): string | null {
     if (
       !["http:", "https:"].includes(url.protocol) ||
       url.hostname.toLowerCase() !== FEED_HOST ||
-      url.username || url.password ||
+      url.port || url.username || url.password ||
       !/^\/topics\/view\/\d+_[^/]+\.html$/i.test(url.pathname)
     ) return null;
     url.protocol = "https:";
