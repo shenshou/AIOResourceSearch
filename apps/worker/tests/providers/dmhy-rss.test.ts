@@ -14,7 +14,7 @@ const item = (overrides: { title?: string; guid?: string; link?: string; magnet?
     <enclosure url="${overrides.magnet ?? magnet}" length="1" type="application/x-bittorrent"/>
   </item>`;
 
-function context(fetcher: typeof fetch) {
+function context(fetcher: typeof fetch, signal: AbortSignal = new AbortController().signal) {
   return {
     source: {
       id: "dmhy", name: "動漫花園", category: "torrent" as const,
@@ -23,7 +23,7 @@ function context(fetcher: typeof fetch) {
       timeoutMs: 10000,
     },
     fetch: fetcher,
-    signal: new AbortController().signal,
+    signal,
   };
 }
 
@@ -118,6 +118,23 @@ test("rejects redirects and malformed feeds while accepting valid XML with a gen
     context(async () => new Response("<rss><channel>", { headers: { "Content-Type": "application/xml" } })),
   ).catch((error: unknown) => error);
   assert.match(String(malformed), /invalid RSS document/);
+});
+
+test("does not issue an upstream request when already cancelled", async () => {
+  const controller = new AbortController();
+  controller.abort(new Error("diagnostic cancelled"));
+  let fetchCalls = 0;
+  await assert.rejects(
+    dmhyRssProvider.search(
+      { query: "test", mode: "keyword" },
+      context(async () => {
+        fetchCalls += 1;
+        return new Response(feed(item()));
+      }, controller.signal),
+    ),
+    /diagnostic cancelled/,
+  );
+  assert.equal(fetchCalls, 0);
 });
 
 test("rejects oversized responses before parsing", async () => {
