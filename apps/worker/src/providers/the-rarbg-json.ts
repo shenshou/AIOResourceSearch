@@ -33,6 +33,14 @@ interface TorrentRecord {
   qualityScore?: unknown;
   tags?: unknown;
   url?: unknown;
+  resolution?: unknown;
+  source?: unknown;
+  codec?: unknown;
+  hdr?: unknown;
+  audio?: unknown;
+  releaseGroup?: unknown;
+  proper?: unknown;
+  repack?: unknown;
 }
 
 function throwIfAborted(signal: AbortSignal): void {
@@ -127,6 +135,20 @@ function parseResults(payload: unknown, sourceId: string, sourceName: string) {
 
     const metadata: Record<string, string> = { infoHash };
     if (typeof item.category === "string" && item.category.length <= 40) metadata.category = item.category;
+    for (const [key, value] of [
+      ["resolution", item.resolution],
+      ["source", item.source],
+      ["codec", item.codec],
+      ["hdr", item.hdr],
+      ["audio", item.audio],
+      ["releaseGroup", item.releaseGroup],
+    ] as const) {
+      if (typeof value === "string" && value.trim() && value.length <= 100) {
+        metadata[key] = value.trim();
+      }
+    }
+    if (typeof item.proper === "boolean") metadata.proper = String(item.proper);
+    if (typeof item.repack === "boolean") metadata.repack = String(item.repack);
     if (typeof item.qualityScore === "number" && Number.isInteger(item.qualityScore) && item.qualityScore >= 0 && item.qualityScore <= 100) {
       metadata.qualityScore = String(item.qualityScore);
     }
