@@ -78,3 +78,21 @@ test("rejects unsupported categories and invalid JSON envelopes", async () => {
   const invalidEnvelope = theRarBgProvider.search({ query: "test", mode: "keyword" }, context(invalidFetcher));
   await assert.rejects(invalidEnvelope, /invalid JSON response/);
 });
+
+test("keeps live results when cache lookup and writes fail", async () => {
+  let fetchCalls = 0;
+  const cache = {
+    match: async () => { throw new Error("cache unavailable"); },
+    put: async () => { throw new Error("cache write unavailable"); },
+  } as unknown as Cache;
+  const results = await theRarBgProvider.search(
+    { query: "ABP-123", mode: "number" },
+    createProviderContext(source, async () => {
+      fetchCalls += 1;
+      return jsonResponse({ results: [{ infoHash: hash, name: "Fresh", magnet, url: "https://therarbg.com/post-detail/123" }] });
+    }, { cache }),
+  );
+  assert.equal(fetchCalls, 1);
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Fresh");
+});
