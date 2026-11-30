@@ -161,10 +161,11 @@ export const genericHtmlProvider: ProviderAdapter = {
     };
     const boundedResponse = await readBoundedHtml(response);
     throwIfAborted(signal);
-    const extracted = await parseHtml(boundedResponse, selectors);
+    const extracted = await parseHtml(boundedResponse, selectors, baseUrl.toString());
     throwIfAborted(signal);
     const resources = [];
-    for (const item of extracted.slice(0, MAX_RESULTS)) {
+    for (const item of extracted) {
+      if (resources.length >= MAX_RESULTS) break;
       const url = resolvePageUrl(item.url, baseUrl);
       const title = item.title.trim().slice(0, 500);
       if (!url || !title) continue;
