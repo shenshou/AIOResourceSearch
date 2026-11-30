@@ -124,6 +124,25 @@ test("drops records with invalid IDs or missing titles and rejects untrusted pro
   assert.deepEqual(noncanonicalPort, []);
 });
 
+test("fills the valid-result page after malformed leading records", async () => {
+  const validBook = fixture.books[0]!;
+  const mixed = {
+    books: [
+      ...Array.from({ length: 20 }, (_, index) => ({
+        id: `invalid-${index}`, title: "Malformed leading record",
+        url_librivox: "https://librivox.org/invalid/",
+      })),
+      validBook,
+    ],
+  };
+  const results = await libriVoxProvider.search(
+    { query: "Letters", mode: "keyword" },
+    context(async () => Response.json(mixed)),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.id, "librivox-52");
+});
+
 test("rejects invalid envelopes, unexpected content types, and upstream redirects", async () => {
   await assert.rejects(
     libriVoxProvider.search({ query: "test", mode: "keyword" },
