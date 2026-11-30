@@ -296,7 +296,7 @@ function parseScenes(payload: unknown, source: ProviderContext["source"]) {
     throw new Error("Perverzija DB returned an invalid JSON response.");
   }
 
-  const results: ReturnType<typeof parseScene> = [];
+  const results: NonNullable<ReturnType<typeof parseScene>>[] = [];
   for (const raw of payload.data) {
     const result = parseScene(raw, source);
     if (result) results.push(result);
