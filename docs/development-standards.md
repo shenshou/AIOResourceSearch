@@ -127,15 +127,18 @@ This document defines the implementation and review standards for AIOResourceSea
 
 ## 9. Change and review workflow
 
-For each implementation task:
+For each implementation module, follow this sequence:
 
-1. Inspect the current branch, relevant modules, contracts, tests, and existing documentation before editing.
-2. Identify the responsibility boundary and expected behavior; avoid unrelated refactors.
-3. Implement the smallest coherent change and update focused tests.
-4. Update architecture/provider/operational documentation when behavior or contracts change.
-5. Run relevant focused local checks throughout the large module; do not run or request CI for partial work. After the entire large module is complete, run and confirm complete CI on the exact latest branch head.
-6. Review the diff for duplicated logic, accidental contract changes, secret exposure, dead code, and scope creep.
-7. Report what changed, files/modules affected, verification results, known limitations, and whether deployment is required.
+1. Inspect the current branch, relevant modules, contracts, tests, dependencies, and existing documentation before editing.
+2. Audit the complete module end to end and consolidate related findings before deciding the implementation batch. For a Provider, review all applicable request, search-mode, pagination, parsing, field-mapping, metadata/relationship, normalization, aggregation, cache, rate-limit, cancellation, error, test, and documentation paths.
+3. Implement all agreed work for that module on one feature branch. Incremental edits and local commits are acceptable during development; they do not justify a separate PR or CI run.
+4. Update focused regression tests and relevant architecture/provider/operational documentation as part of the same module batch. Preserve existing capabilities and valid upstream behavior.
+5. Complete integration review, focused local checks, and a final diff review before opening the PR. **One completed module must produce one PR; never create a separate PR for each bug, sub-task, or small group of files within that module.**
+6. **Run the full CI suite once for the completed module, against the exact final PR head.** Do not run or request CI between sub-tasks, commits, or partial implementations. If the final run fails, diagnose and fix the cause, then rerun the full suite to validate that fix.
+7. Merge only after the final code-affecting PR head has successful full CI and all required authorization is present; then verify the applicable Staging deployment. Production deployment/configuration and Provider enablement remain separate explicitly authorized actions.
+8. Report progress and results at module level: scope, reviewed areas, consolidated findings, files/modules affected, tests/CI, known limitations, merge status, and deployment status. Avoid treating each intermediate commit or bug fix as a separate milestone.
+
+A newly discovered issue after PR creation must be added to the existing PR when it belongs to the same module. Open another PR only for a genuinely independent module, not to subdivide unfinished work.
 
 For an ongoing project, a user message such as “continue” means proceed autonomously with the next logical implementation/research step. Do not interrupt the workflow with routine preference, sequencing, or confirmation questions. Ask only when a genuinely blocking input is missing or an operation is irreversible / externally consequential and requires explicit authorization.
 
