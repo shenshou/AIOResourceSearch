@@ -31,20 +31,21 @@ function boundedString(value: unknown, maxLength: number): string | undefined {
 function parseArtistCredit(value: unknown): string | undefined {
   if (!Array.isArray(value)) return undefined;
   let result = "";
-  const credits = value.slice(0, 20);
-  for (let index = 0; index < credits.length; index += 1) {
-    const item = credits[index];
-    if (!item || typeof item !== "object") continue;
+  let validCreditCount = 0;
+  for (let index = 0; index < value.length && validCreditCount < 20; index += 1) {
+    const item = value[index];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const credit = item as Record<string, unknown>;
-    const artist = credit.artist && typeof credit.artist === "object"
+    const artist = credit.artist && typeof credit.artist === "object" && !Array.isArray(credit.artist)
       ? credit.artist as Record<string, unknown>
       : undefined;
     const name = boundedString(credit.name, 200) ?? boundedString(artist?.name, 200);
     if (!name) continue;
     result += name;
+    validCreditCount += 1;
     if (typeof credit.joinphrase === "string" && credit.joinphrase.length <= 80) {
       result += credit.joinphrase;
-    } else if (index < credits.length - 1) {
+    } else if (index < value.length - 1) {
       result += " ";
     }
   }
