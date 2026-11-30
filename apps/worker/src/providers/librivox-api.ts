@@ -160,10 +160,13 @@ function parseResponse(payload: unknown, source: ProviderContext["source"]) {
       !Array.isArray(payload.books)) {
     throw new Error("LibriVox returned an invalid audiobook search response.");
   }
-  return payload.books.slice(0, MAX_RESULTS).flatMap((record: unknown) => {
-    if (!record || typeof record !== "object" || Array.isArray(record)) return [];
-    return parseBook(record as LibriVoxBook, source);
-  });
+  const results: ReturnType<typeof parseBook> = [];
+  for (const record of payload.books) {
+    if (!record || typeof record !== "object" || Array.isArray(record)) continue;
+    results.push(...parseBook(record as LibriVoxBook, source));
+    if (results.length >= MAX_RESULTS) break;
+  }
+  return results.slice(0, MAX_RESULTS);
 }
 
 async function readLimitedText(response: Response): Promise<string> {
