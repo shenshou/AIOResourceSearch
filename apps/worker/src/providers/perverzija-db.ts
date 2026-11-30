@@ -78,17 +78,22 @@ function isScenesEnvelope(payload: unknown): payload is { data: unknown[] } {
     Array.isArray(payload.data);
 }
 
-function sanitizeSceneEntity(value: unknown): { name?: unknown } | undefined {
-  if (typeof value !== "object" || value === null) return undefined;
-  return { name: (value as Record<string, unknown>).name };
+function sanitizeSceneEntity(value: unknown): { name: string } | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const name = (value as Record<string, unknown>).name;
+  return typeof name === "string" && name.trim() ? { name } : undefined;
 }
 
-function sanitizeSceneEntities(value: unknown): Array<{ name?: unknown }> {
+function sanitizeSceneEntities(value: unknown): Array<{ name: string }> {
   if (!Array.isArray(value)) return [];
-  return value.slice(0, 40).flatMap((item) => {
+  const entities: Array<{ name: string }> = [];
+  for (const item of value) {
     const entity = sanitizeSceneEntity(item);
-    return entity ? [entity] : [];
-  });
+    if (!entity) continue;
+    entities.push(entity);
+    if (entities.length >= 40) break;
+  }
+  return entities;
 }
 
 function sanitizeScenesPayload(payload: unknown): { data: unknown[] } {
