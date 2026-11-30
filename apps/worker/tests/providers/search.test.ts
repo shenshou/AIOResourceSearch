@@ -376,6 +376,70 @@ test("drops optional result fields that the source has not declared", async () =
   assert.equal(result.results[0]?.torrentUrl, undefined);
 });
 
+test("fills the per-source result limit from valid records after malformed leading results", async () => {
+  const records = [
+    ...Array.from({ length: 50 }, (_, index) => resource({
+      id: `invalid-${index}`,
+      title: " ",
+      url: `https://invalid.example/item/${index}`,
+    })),
+    ...Array.from({ length: 55 }, (_, index) => resource({
+      id: `valid-${index}`,
+      title: `Valid result ${index}`,
+      url: `https://valid.example/item/${index}`,
+    })),
+  ];
+  const result = await executeSearch(
+    request,
+    sourceConfig(source()),
+    adapters,
+    resolve(provider(async () => records)),
+  );
+  assert.equal(result.results.length, 50);
+  assert.equal(result.results[0]?.title, "Valid result 0");
+  assert.equal(result.results[49]?.title, "Valid result 49");
+  assert.equal(result.sources[0]?.resultCount, 50);
+});
+
+test("retains valid relationships after more than 80 malformed leading entries", async () => {
+  const invalidRelationships = Array.from({ length: 80 }, () => ({
+    type: "invalid",
+    name: "",
+  } as unknown as NonNullable<NormalizedResource["relationships"]>[number]));
+  const result = await executeSearch(
+    request,
+    sourceConfig(source({ capabilities: ["metadata", "relationships"] })),
+    adapters,
+    resolve(provider(async () => [resource({
+      relationships: [
+        ...invalidRelationships,
+        { type: "performer", name: "Valid performer" },
+      ],
+    })])),
+  );
+  assert.deepEqual(result.results[0]?.relationships?.map(({ name }) => name), ["Valid performer"]);
+});
+
+test("retains valid downloadable links after more than 30 invalid leading entries", async () => {
+  const magnet = "magnet:?xt=urn:btih:01234567890123456789012345678901";
+  const invalidLinks = Array.from({ length: 30 }, () => ({
+    type: "magnet",
+    url: "http://invalid.example/file",
+  } as unknown as NonNullable<NormalizedResource["resourceLinks"]>[number]));
+  const result = await executeSearch(
+    request,
+    sourceConfig(source({ capabilities: ["metadata", "magnet"] })),
+    adapters,
+    resolve(provider(async () => [resource({
+      resourceLinks: [
+        ...invalidLinks,
+        { type: "magnet", url: magnet },
+      ],
+    })])),
+  );
+  assert.deepEqual(result.results[0]?.resourceLinks?.map(({ url }) => url), [magnet]);
+});
+
 test("configured source order wins even when providers complete out of order", async () => {
   const sharedProvider = provider(async (_input, context) => {
     await new Promise((resolve) => setTimeout(resolve, context.source.id === "first" ? 25 : 0));

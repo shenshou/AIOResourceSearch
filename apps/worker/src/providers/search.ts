@@ -130,7 +130,6 @@ function normalizeResource(
 
   const rawRelationships = source.capabilities.includes("relationships") && Array.isArray(value.relationships)
     ? value.relationships
-        .slice(0, 80)
         .filter((relationship) =>
           relationship &&
           typeof relationship === "object" &&
@@ -140,6 +139,7 @@ function normalizeResource(
           relationship.name.length <= 120 &&
           (relationship.url === undefined || isHttpsUrl(relationship.url)),
         )
+        .slice(0, 80)
         .map((relationship) => ({
           type: relationship.type,
           name: relationship.name.trim().replace(/\s+/g, " "),
@@ -183,7 +183,8 @@ function normalizeResource(
     }
   };
   if (Array.isArray(value.resourceLinks)) {
-    for (const link of value.resourceLinks.slice(0, 30)) {
+    for (const link of value.resourceLinks) {
+      if (resourceLinksByKey.size >= 30) break;
       if (!link || typeof link !== "object") continue;
       if (link.type === "magnet" || link.type === "torrent" || link.type === "ed2k") {
         addResourceLink(link.type, link.url);
@@ -486,10 +487,12 @@ async function searchOneSource(
     const resources = await Promise.race([providerResult, timeout, cancelled]);
     if (!Array.isArray(resources)) throw new Error("Provider returned an invalid result set.");
 
-    const normalized = resources
-      .slice(0, MAX_RESULTS_PER_SOURCE)
-      .map((resource) => normalizeResource(resource, source))
-      .filter((resource): resource is NormalizedResource => resource !== null);
+    const normalized: NormalizedResource[] = [];
+    for (const resource of resources) {
+      const item = normalizeResource(resource, source);
+      if (item) normalized.push(item);
+      if (normalized.length >= MAX_RESULTS_PER_SOURCE) break;
+    }
 
     return {
       status: {
