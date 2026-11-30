@@ -70,6 +70,23 @@ test("uses the documented works/search contract and maps only CC0 factual fields
   assert.equal(results[0]?.imageUrl, undefined);
 });
 
+test("fills the valid-result page after malformed leading records", async () => {
+  const mixed = {
+    results: [
+      ...Array.from({ length: 20 }, (_, index) => ({
+        kind: "work", id: `invalid id ${index}`, title: "Invalid row",
+      })),
+      fixture.results[0],
+    ],
+  };
+  const results = await audioSiloMetaProvider.search(
+    { query: "Project Hail Mary", mode: "keyword" },
+    context(async () => Response.json(mixed)),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Project Hail Mary");
+});
+
 test("maps series facts while ignoring cover URLs and expressive community fields", async () => {
   const payload = {
     results: [{

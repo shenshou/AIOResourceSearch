@@ -116,10 +116,13 @@ function parseResponse(payload: unknown, source: ProviderContext["source"]) {
       !Array.isArray(payload.results)) {
     throw new Error("AudioSilo Meta returned an invalid works search response.");
   }
-  return payload.results.slice(0, MAX_RESULTS).flatMap((record: unknown) => {
-    if (!record || typeof record !== "object" || Array.isArray(record)) return [];
-    return parseWork(record as WorkResult, source);
-  });
+  const results: ReturnType<typeof parseWork> = [];
+  for (const record of payload.results) {
+    if (!record || typeof record !== "object" || Array.isArray(record)) continue;
+    results.push(...parseWork(record as WorkResult, source));
+    if (results.length >= MAX_RESULTS) break;
+  }
+  return results.slice(0, MAX_RESULTS);
 }
 
 async function readLimitedText(response: Response): Promise<string> {
