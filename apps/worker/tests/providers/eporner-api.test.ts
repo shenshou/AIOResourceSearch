@@ -263,6 +263,47 @@ test("preserves valid relationships after malformed leading entries", async () =
   );
 });
 
+test("cache sanitization retains valid relationships after 40 malformed leading entries", async () => {
+  const stored: string[] = [];
+  const cache = {
+    match: async () => undefined,
+    put: async (_key: Request, response: Response) => {
+      stored.push(await response.text());
+    },
+  } as unknown as Cache;
+  const payload = {
+    videos: [{
+      ...searchPayload.videos[0],
+      pornstars: [
+        ...Array.from({ length: 40 }, () => ({ name: "" })),
+        { name: "Valid cached performer", url: "https://www.eporner.com/pornstar/valid-cached-performer/" },
+      ],
+      categories: [
+        ...Array.from({ length: 40 }, () => ({ name: "" })),
+        { name: "Valid cached category", url: "https://www.eporner.com/cat/valid-cached-category/" },
+      ],
+    }],
+  };
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    return Response.json(url.pathname.endsWith("/video/search/")
+      ? payload
+      : { videos: [{ id: activeId, status: "active" }] });
+  };
+
+  const results = await epornerApiProvider.search(
+    { query: "sample", mode: "keyword" },
+    context(fetcher, cache),
+  );
+  const cachedSearch = JSON.parse(stored.find((value) => value.includes("Valid cached performer") || value.includes("Valid cached category"))!);
+  assert.equal(cachedSearch.videos[0].pornstars[0].name, "Valid cached performer");
+  assert.equal(cachedSearch.videos[0].categories[0].name, "Valid cached category");
+  assert.deepEqual(
+    results[0]?.relationships?.map((relationship) => relationship.name).filter((name) => name.startsWith("Valid cached")),
+    ["Valid cached performer", "Valid cached category"],
+  );
+});
+
 test("fails closed when the daily removal feed has not completed a fresh sync", async () => {
   let fetchCalls = 0;
   await assert.rejects(
