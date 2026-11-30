@@ -111,6 +111,24 @@ test("preserves MusicBrainz artist-credit join phrases", async () => {
   assert.equal(results[0]?.metadata?.artist, "Artist One & Artist Two");
 });
 
+test("preserves valid artist credits after malformed leading entries", async () => {
+  const credits = [
+    ...Array.from({ length: 20 }, () => null),
+    { artist: { name: "Valid Artist" }, name: "Valid Artist" },
+  ];
+  const results = await musicBrainzProvider.search(
+    { query: "Collaboration", mode: "keyword" },
+    context(async () => Response.json({
+      "release-groups": [{
+        id: releaseGroupId,
+        title: "Collaboration",
+        "artist-credit": credits,
+      }],
+    })),
+  );
+  assert.equal(results[0]?.metadata?.artist, "Valid Artist");
+});
+
 test("preserves full-precision release dates but does not invent a day for partial dates", async () => {
   const fullDate = {
     "release-groups": [{

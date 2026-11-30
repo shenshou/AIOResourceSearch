@@ -115,3 +115,32 @@ test("rejects insecure or credential-bearing external torrent links", async () =
     assert.equal(results[0]?.torrentUrl, undefined);
   }
 });
+
+
+test("fills the valid-result limit after rejecting invalid source-page URLs", async () => {
+  const candidates = [
+    ...Array.from({ length: 50 }, (_, index) => ({
+      title: `External result ${index + 1}`,
+      url: `https://evil.example/detail/${index + 1}`,
+    })),
+    { title: "Valid result after rejected candidates", url: "/detail/51" },
+  ];
+  let parserBaseUrl = "";
+  const results = await genericHtmlProvider.search(
+    { query: "ABP-123", mode: "number" },
+    createProviderContext(
+      baseSource,
+      async () => new Response("<html>fixture</html>", { headers: { "Content-Type": "text/html" } }),
+      {
+        parseHtml: async (_response, _selectors, baseUrl) => {
+          parserBaseUrl = baseUrl ?? "";
+          return candidates;
+        },
+      },
+    ),
+  );
+  assert.equal(parserBaseUrl, "https://example.test/");
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.title, "Valid result after rejected candidates");
+  assert.equal(results[0]?.url, "https://example.test/detail/51");
+});

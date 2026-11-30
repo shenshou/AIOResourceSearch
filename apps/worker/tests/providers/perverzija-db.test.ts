@@ -141,6 +141,41 @@ test("filters malformed records and untrusted result or watch URLs", async () =>
   assert.deepEqual(results.map(({ id }) => id), ["123"]);
 });
 
+test("cache sanitization preserves valid performers and tags after malformed leading entries", async () => {
+  let cached: Response | null = null;
+  const cache = {
+    async match() { return cached?.clone() ?? undefined; },
+    async put(_key: Request, value: Response) { cached = value.clone(); },
+  } as unknown as Cache;
+  const payload = {
+    data: [{
+      ...sceneFixture,
+      performers: [
+        ...Array.from({ length: 40 }, () => ({ name: "" })),
+        { name: "Valid cached performer" },
+      ],
+      tags: [
+        ...Array.from({ length: 40 }, () => ({ name: "" })),
+        { name: "Valid cached tag" },
+      ],
+    }],
+  };
+  const first = await perverzijaDbProvider.search(
+    { query: "cache relationships", mode: "keyword" },
+    context(async () => response(payload), cache),
+  );
+  const second = await perverzijaDbProvider.search(
+    { query: "cache relationships", mode: "keyword" },
+    context(async () => { throw new Error("cache should satisfy the second request"); }, cache),
+  );
+
+  assert.deepEqual(
+    first[0]?.relationships?.map(({ name }) => name).filter((name) => name.startsWith("Valid cached")),
+    ["Valid cached performer", "Valid cached tag"],
+  );
+  assert.deepEqual(second, first);
+});
+
 test("omits invalid dates and bounds optional scene relationships", async () => {
   const fetcher: typeof fetch = async () => response({ data: [{
     ...sceneFixture,

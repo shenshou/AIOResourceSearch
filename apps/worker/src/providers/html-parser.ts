@@ -35,6 +35,16 @@ interface MutableItem {
 
 const MAX_PARSED_RESULTS = 50;
 
+function resolveResultUrl(value: string, baseUrl: URL): string | undefined {
+  try {
+    const url = new URL(value, baseUrl);
+    if (url.protocol !== "https:" || url.hostname.toLowerCase() !== baseUrl.hostname.toLowerCase() || url.username || url.password) return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Parse a bounded HTML response with Cloudflare's native HTMLRewriter.
  * Selectors are administrator configuration, never executable code.
@@ -42,7 +52,9 @@ const MAX_PARSED_RESULTS = 50;
 export async function parseHtmlResults(
   response: Response,
   selectors: HtmlSelectorConfig,
+  baseUrl: string,
 ): Promise<Array<{ title: string; url: string; imageUrl?: string; description?: string; magnetUri?: string; torrentUrl?: string; ed2kUri?: string; resourceLinks?: Array<{ type: "magnet" | "torrent" | "ed2k"; url: string }>; metadata?: Record<string, string> }>> {
+  const pageBaseUrl = new URL(baseUrl);
   const stack: MutableItem[] = [];
   const results: MutableItem[] = [];
   const rewriter = new HTMLRewriter()
@@ -57,7 +69,11 @@ export async function parseHtmlResults(
         if (!item) return;
         item.title = item.title.replace(/\s+/g, " ").trim();
         item.description = item.description.replace(/\s+/g, " ").trim();
-        if (item.title && item.url && results.length < MAX_PARSED_RESULTS) results.push(item);
+        const pageUrl = resolveResultUrl(item.url, pageBaseUrl);
+        if (item.title && pageUrl && results.length < MAX_PARSED_RESULTS) {
+          item.url = pageUrl;
+          results.push(item);
+        }
       },
     })
     .on(selectors.title, {
