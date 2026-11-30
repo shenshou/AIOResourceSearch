@@ -423,8 +423,13 @@ export function createCoordinatedFetch(
     } finally {
       if (exclusiveLeaseId) {
         // Release independently of the client signal. If this operation fails,
-        // the bounded lease expires and prevents a permanent lock.
-        await coordinatorRequest(namespace, "release", lane, undefined, undefined, undefined, exclusiveLeaseId);
+        // the bounded lease expires and prevents a permanent lock. A release
+        // failure must not discard an already received upstream response.
+        try {
+          await coordinatorRequest(namespace, "release", lane, undefined, undefined, undefined, exclusiveLeaseId);
+        } catch {
+          // The exclusive lease is bounded and will expire automatically.
+        }
       }
     }
   };
