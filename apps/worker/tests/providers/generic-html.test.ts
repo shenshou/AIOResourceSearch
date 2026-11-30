@@ -139,7 +139,7 @@ test("fills the valid-result limit after rejecting invalid source-page URLs", as
       },
     ),
   );
-  assert.equal(parserBaseUrl, "https://example.test");
+  assert.equal(parserBaseUrl, "https://example.test/");
   assert.equal(results.length, 1);
   assert.equal(results[0]?.title, "Valid result after rejected candidates");
   assert.equal(results[0]?.url, "https://example.test/detail/51");
