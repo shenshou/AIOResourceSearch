@@ -175,6 +175,24 @@ test("drops malformed records and ignores supplementary tags and ratings", async
   assert.equal(results[0]?.metadata?.rating, undefined);
 });
 
+test("fills the valid-result page after malformed leading records", async () => {
+  const validRecord = payload["release-groups"][0]!;
+  const mixed = {
+    "release-groups": [
+      ...Array.from({ length: 20 }, (_, index) => ({
+        id: `invalid-${index}`, title: "Malformed leading record",
+      })),
+      validRecord,
+    ],
+  };
+  const results = await musicBrainzProvider.search(
+    { query: "Main Tenance", mode: "keyword" },
+    context(async () => Response.json(mixed)),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.id, releaseGroupId);
+});
+
 test("uses cached metadata without making an upstream request", async () => {
   const cache = {
     match: async () => new Response(JSON.stringify(payload), {

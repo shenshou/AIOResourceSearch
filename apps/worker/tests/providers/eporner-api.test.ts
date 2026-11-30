@@ -191,6 +191,36 @@ test("rejects untrusted Eporner relationship URLs while retaining validated name
   ]);
 });
 
+test("preserves valid relationships after malformed leading entries", async () => {
+  const payload = {
+    videos: [{
+      ...searchPayload.videos[0],
+      pornstars: [
+        ...Array.from({ length: 30 }, (_, index) => ({ id: index, name: "" })),
+        { id: 999, name: "Valid Performer" },
+      ],
+      categories: [
+        ...Array.from({ length: 20 }, (_, index) => ({ id: index, name: "" })),
+        { id: 999, name: "Valid Category" },
+      ],
+    }],
+  };
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    return Response.json(url.pathname.endsWith("/video/search/")
+      ? payload
+      : { videos: [{ id: activeId, status: "active" }] });
+  };
+  const results = await epornerApiProvider.search(
+    { query: "sample", mode: "keyword" },
+    context(fetcher),
+  );
+  assert.deepEqual(
+    results[0]?.relationships?.map((relationship) => relationship.name),
+    ["Valid Performer", "Valid Category", "sample", "metadata"],
+  );
+});
+
 test("fails closed when the daily removal feed has not completed a fresh sync", async () => {
   let fetchCalls = 0;
   await assert.rejects(

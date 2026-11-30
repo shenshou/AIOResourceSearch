@@ -5,6 +5,7 @@ const API_HOST = "api.perverzija.com";
 const DATABASE_HOST = "db.perverzija.com";
 const WATCH_HOST = "tube.perverzija.com";
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+const MAX_RESULTS = 50;
 
 function throwIfAborted(signal: AbortSignal): void {
   if (signal.aborted) {
@@ -257,43 +258,51 @@ function sceneDescription(scene: SceneRecord): string | undefined {
   return description || undefined;
 }
 
+function parseScene(raw: unknown, source: ProviderContext["source"]) {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
+  const scene = raw as SceneRecord;
+  if (
+    typeof scene.id !== "number" ||
+    !Number.isSafeInteger(scene.id) ||
+    scene.id < 1 ||
+    typeof scene.title !== "string" ||
+    !scene.title.trim() ||
+    scene.title.length > 500
+  ) return undefined;
+
+  // The DB page is the primary result link and the visible attribution destination.
+  const pageUrl = safeUrl(scene.urls?.page, DATABASE_HOST, "/scene/");
+  const watchUrl = safeUrl(scene.urls?.watch, WATCH_HOST, "/");
+  if (!pageUrl || !watchUrl) return undefined;
+
+  const relationships = sceneRelationships(scene);
+  const description = sceneDescription(scene);
+  return {
+    id: String(scene.id),
+    sourceId: source.id,
+    sourceName: source.name,
+    category: "other-index" as const,
+    title: scene.title.trim(),
+    url: pageUrl,
+    ...(isDateOnly(scene.release_date) ? { releaseDate: scene.release_date } : {}),
+    ...(description ? { description } : {}),
+    ...(relationships.length ? { relationships } : {}),
+    externalLinks: [{ label: "观看页面", url: watchUrl }],
+  };
+}
+
 function parseScenes(payload: unknown, source: ProviderContext["source"]) {
   if (!isScenesEnvelope(payload)) {
     throw new Error("Perverzija DB returned an invalid JSON response.");
   }
 
-  return payload.data.flatMap((raw: unknown) => {
-    if (typeof raw !== "object" || raw === null) return [];
-    const scene = raw as SceneRecord;
-    if (
-      typeof scene.id !== "number" ||
-      !Number.isSafeInteger(scene.id) ||
-      scene.id < 1 ||
-      typeof scene.title !== "string" ||
-      !scene.title.trim() ||
-      scene.title.length > 500
-    ) return [];
-
-    // The DB page is the primary result link and the visible attribution destination.
-    const pageUrl = safeUrl(scene.urls?.page, DATABASE_HOST, "/scene/");
-    const watchUrl = safeUrl(scene.urls?.watch, WATCH_HOST, "/");
-    if (!pageUrl || !watchUrl) return [];
-
-    const relationships = sceneRelationships(scene);
-    const description = sceneDescription(scene);
-    return [{
-      id: String(scene.id),
-      sourceId: source.id,
-      sourceName: source.name,
-      category: "other-index" as const,
-      title: scene.title.trim(),
-      url: pageUrl,
-      ...(isDateOnly(scene.release_date) ? { releaseDate: scene.release_date } : {}),
-      ...(description ? { description } : {}),
-      ...(relationships.length ? { relationships } : {}),
-      externalLinks: [{ label: "观看页面", url: watchUrl }],
-    }];
-  });
+  const results: NonNullable<ReturnType<typeof parseScene>>[] = [];
+  for (const raw of payload.data) {
+    const result = parseScene(raw, source);
+    if (result) results.push(result);
+    if (results.length >= MAX_RESULTS) break;
+  }
+  return results.slice(0, MAX_RESULTS);
 }
 
 /**
@@ -313,7 +322,7 @@ export const perverzijaDbProvider: ProviderAdapter = {
   async search(input, context) {
     const url = new URL(API_ENDPOINT);
     url.searchParams.set("q", input.query);
-    url.searchParams.set("per_page", "50");
+    url.searchParams.set("per_page", String(MAX_RESULTS));
 
     const payload = await fetchJson(url.toString(), context);
     return parseScenes(payload, context.source);

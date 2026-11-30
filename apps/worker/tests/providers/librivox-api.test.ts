@@ -80,6 +80,23 @@ test("uses the official title-prefix JSON contract and maps the real first-party
   });
 });
 
+test("preserves valid authors after malformed leading records", async () => {
+  const book = {
+    ...fixture.books[0],
+    authors: [
+      ...Array.from({ length: 20 }, () => ({
+        first_name: "", last_name: "",
+      })),
+      { first_name: "Honoré", last_name: "de Balzac" },
+    ],
+  };
+  const results = await libriVoxProvider.search(
+    { query: "Letters", mode: "keyword" },
+    context(async () => Response.json({ books: [book] })),
+  );
+  assert.equal(results[0]?.metadata?.authors, "Honoré de Balzac");
+});
+
 test("decodes description entities exactly once", async () => {
   const book = {
     ...fixture.books[0],
@@ -122,6 +139,25 @@ test("drops records with invalid IDs or missing titles and rejects untrusted pro
     })),
   );
   assert.deepEqual(noncanonicalPort, []);
+});
+
+test("fills the valid-result page after malformed leading records", async () => {
+  const validBook = fixture.books[0]!;
+  const mixed = {
+    books: [
+      ...Array.from({ length: 20 }, (_, index) => ({
+        id: `invalid-${index}`, title: "Malformed leading record",
+        url_librivox: "https://librivox.org/invalid/",
+      })),
+      validBook,
+    ],
+  };
+  const results = await libriVoxProvider.search(
+    { query: "Letters", mode: "keyword" },
+    context(async () => Response.json(mixed)),
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.id, "librivox-52");
 });
 
 test("rejects invalid envelopes, unexpected content types, and upstream redirects", async () => {

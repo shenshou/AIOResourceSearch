@@ -87,6 +87,26 @@ test("fills the valid-result page after malformed leading records", async () => 
   assert.equal(results[0]?.title, "Project Hail Mary");
 });
 
+test("preserves valid people after malformed leading relationship records", async () => {
+  const work = {
+    ...fixture.results[0],
+    authors: [
+      ...Array.from({ length: 30 }, (_, index) => ({ id: `invalid id ${index}`, name: "Invalid" })),
+      { id: "andy-weir", name: "Andy Weir" },
+    ],
+    narrators: [
+      ...Array.from({ length: 30 }, (_, index) => ({ id: `invalid id ${index}`, name: "Invalid" })),
+      { id: "ray-porter", name: "Ray Porter" },
+    ],
+  };
+  const results = await audioSiloMetaProvider.search(
+    { query: "Project Hail Mary", mode: "keyword" },
+    context(async () => Response.json({ results: [work] })),
+  );
+  assert.equal(results[0]?.metadata?.authors, "Andy Weir");
+  assert.equal(results[0]?.metadata?.narrators, "Ray Porter");
+});
+
 test("maps series facts while ignoring cover URLs and expressive community fields", async () => {
   const payload = {
     results: [{

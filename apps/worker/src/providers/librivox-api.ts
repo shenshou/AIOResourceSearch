@@ -85,14 +85,18 @@ function plainText(value: unknown): string | undefined {
 
 function parseAuthors(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return value.slice(0, 20).flatMap((item: unknown) => {
-    if (!item || typeof item !== "object") return [];
+  const authors: string[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const author = item as LibriVoxAuthor;
     const first = boundedString(author.first_name, 150);
     const last = boundedString(author.last_name, 150);
     const name = [first, last].filter(Boolean).join(" ").trim();
-    return name ? [name] : [];
-  }).slice(0, 10);
+    if (!name) continue;
+    authors.push(name);
+    if (authors.length >= 10) break;
+  }
+  return authors;
 }
 
 function canonicalProjectUrl(value: unknown): string | undefined {
@@ -160,10 +164,13 @@ function parseResponse(payload: unknown, source: ProviderContext["source"]) {
       !Array.isArray(payload.books)) {
     throw new Error("LibriVox returned an invalid audiobook search response.");
   }
-  return payload.books.slice(0, MAX_RESULTS).flatMap((record: unknown) => {
-    if (!record || typeof record !== "object" || Array.isArray(record)) return [];
-    return parseBook(record as LibriVoxBook, source);
-  });
+  const results: ReturnType<typeof parseBook> = [];
+  for (const record of payload.books) {
+    if (!record || typeof record !== "object" || Array.isArray(record)) continue;
+    results.push(...parseBook(record as LibriVoxBook, source));
+    if (results.length >= MAX_RESULTS) break;
+  }
+  return results.slice(0, MAX_RESULTS);
 }
 
 async function readLimitedText(response: Response): Promise<string> {

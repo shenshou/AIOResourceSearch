@@ -103,10 +103,13 @@ function parseResponse(payload: unknown, source: ProviderContext["source"]) {
       !Array.isArray(payload["release-groups"])) {
     throw new Error("MusicBrainz returned an invalid release-group search response.");
   }
-  return payload["release-groups"].slice(0, MAX_RESULTS).flatMap((record: unknown) => {
-    if (!record || typeof record !== "object") return [];
-    return parseReleaseGroup(record as ReleaseGroupRecord, source);
-  });
+  const results: ReturnType<typeof parseReleaseGroup> = [];
+  for (const record of payload["release-groups"]) {
+    if (!record || typeof record !== "object" || Array.isArray(record)) continue;
+    results.push(...parseReleaseGroup(record as ReleaseGroupRecord, source));
+    if (results.length >= MAX_RESULTS) break;
+  }
+  return results.slice(0, MAX_RESULTS);
 }
 
 async function readLimitedText(response: Response): Promise<string> {

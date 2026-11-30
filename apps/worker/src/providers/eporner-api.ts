@@ -95,7 +95,8 @@ function safeEntityUrl(value: unknown, entityType: "category" | "performer"): st
 function videoRelationships(video: EpornerVideo): ResourceRelationship[] {
   const relationships: ResourceRelationship[] = [];
   if (Array.isArray(video.pornstars)) {
-    for (const raw of video.pornstars.slice(0, 30)) {
+    let count = 0;
+    for (const raw of video.pornstars) {
       if (typeof raw !== "object" || raw === null || !("name" in raw) ||
           typeof raw.name !== "string" || !raw.name.trim() || raw.name.trim().length > 120) continue;
       const url = "url" in raw ? safeEntityUrl(raw.url, "performer") : undefined;
@@ -104,10 +105,13 @@ function videoRelationships(video: EpornerVideo): ResourceRelationship[] {
         name: raw.name.trim(),
         ...(url ? { url } : {}),
       });
+      count += 1;
+      if (count >= 30) break;
     }
   }
   if (Array.isArray(video.categories)) {
-    for (const raw of video.categories.slice(0, 20)) {
+    let count = 0;
+    for (const raw of video.categories) {
       if (typeof raw !== "object" || raw === null || !("name" in raw) ||
           typeof raw.name !== "string" || !raw.name.trim() || raw.name.trim().length > 120) continue;
       const url = "url" in raw ? safeEntityUrl(raw.url, "category") : undefined;
@@ -116,12 +120,18 @@ function videoRelationships(video: EpornerVideo): ResourceRelationship[] {
         name: raw.name.trim(),
         ...(url ? { url } : {}),
       });
+      count += 1;
+      if (count >= 20) break;
     }
   }
   if (typeof video.keywords === "string") {
-    for (const keyword of video.keywords.split(",").slice(0, 20)) {
+    let count = 0;
+    for (const keyword of video.keywords.split(",")) {
       const name = keyword.trim();
-      if (name && name.length <= 120) relationships.push({ type: "tag", name });
+      if (!name || name.length > 120) continue;
+      relationships.push({ type: "tag", name });
+      count += 1;
+      if (count >= 20) break;
     }
   }
   return relationships.slice(0, 40);

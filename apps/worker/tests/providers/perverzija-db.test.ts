@@ -104,6 +104,28 @@ test("maps scene metadata, relationships, duration, and attribution links", asyn
   }]);
 });
 
+test("bounds results to the requested page and preserves valid records after malformed rows", async () => {
+  const mixed = [
+    ...Array.from({ length: 20 }, (_, index) => ({
+      ...sceneFixture, id: `invalid-${index}`,
+    })),
+    ...Array.from({ length: 60 }, (_, index) => ({
+      ...sceneFixture, id: index + 1000, title: `Scene ${index}`,
+      urls: {
+        page: `https://db.perverzija.com/scene/${index + 1000}`,
+        watch: `https://tube.perverzija.com/watch/${index + 1000}`,
+      },
+    })),
+  ];
+  const results = await perverzijaDbProvider.search(
+    { query: "test", mode: "keyword" },
+    context(async () => response({ data: mixed })),
+  );
+  assert.equal(results.length, 50);
+  assert.equal(results[0]?.title, "Scene 0");
+  assert.equal(results[49]?.title, "Scene 49");
+});
+
 test("filters malformed records and untrusted result or watch URLs", async () => {
   const fetcher: typeof fetch = async () => response({ data: [
     sceneFixture,
