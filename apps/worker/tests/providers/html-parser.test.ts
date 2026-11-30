@@ -18,7 +18,7 @@ class FixtureHTMLRewriter {
     return this;
   }
 
-  transform(_response: Response): Response {
+  transform(): Response {
     const result = this.handlers.get(".result");
     const title = this.handlers.get(".title");
     const link = this.handlers.get("a.detail");
