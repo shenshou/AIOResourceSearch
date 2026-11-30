@@ -575,10 +575,16 @@ test("keeps the first source's label for duplicate external URLs", async () => {
     resolve(sharedProvider),
   );
 
-  assert.deepEqual(result.results[0]?.externalLinks, [{
-    label: "Original label",
-    url: "https://shared.example/details",
-  }]);
+  assert.deepEqual(result.results[0]?.externalLinks, [
+    {
+      label: "Original label",
+      url: "https://shared.example/details",
+    },
+    {
+      label: "原站详情：Second source",
+      url: "https://second.example/item/ssis-001",
+    },
+  ]);
 });
 
 test("keeps the first source's conflicting metadata and fills only missing fields", async () => {
