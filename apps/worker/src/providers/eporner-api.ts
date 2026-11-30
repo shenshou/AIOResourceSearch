@@ -153,14 +153,14 @@ function sanitizeEntityReferences(
   entityType: "category" | "performer",
 ): Array<{ name: string; url?: string }> {
   if (!Array.isArray(value)) return [];
-  return value.slice(0, 40).flatMap((raw) => {
-    if (typeof raw !== "object" || raw === null) return [];
+  return value.flatMap((raw) => {
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return [];
     const record = raw as Record<string, unknown>;
     const name = typeof record.name === "string" ? record.name.trim().slice(0, 120) : "";
     if (!name) return [];
     const url = safeEntityUrl(record.url, entityType);
     return [{ name, ...(url ? { url } : {}) }];
-  });
+  }).slice(0, 40);
 }
 
 function sanitizeSearchPayload(payload: unknown): unknown {
