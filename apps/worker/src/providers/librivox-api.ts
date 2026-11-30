@@ -85,14 +85,18 @@ function plainText(value: unknown): string | undefined {
 
 function parseAuthors(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return value.slice(0, 20).flatMap((item: unknown) => {
-    if (!item || typeof item !== "object") return [];
+  const authors: string[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const author = item as LibriVoxAuthor;
     const first = boundedString(author.first_name, 150);
     const last = boundedString(author.last_name, 150);
     const name = [first, last].filter(Boolean).join(" ").trim();
-    return name ? [name] : [];
-  }).slice(0, 10);
+    if (!name) continue;
+    authors.push(name);
+    if (authors.length >= 10) break;
+  }
+  return authors;
 }
 
 function canonicalProjectUrl(value: unknown): string | undefined {
