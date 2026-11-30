@@ -24,6 +24,28 @@ The product does not host media, manage personal libraries, provide accounts, sa
 9. Do not deploy production resources, change production KV, merge the feature PR, or enable unreviewed sources as part of ordinary implementation work.
 10. Treat live Cloudflare connectivity, real HTMLRewriter behavior, and source-specific access permission as separate verification gates; unit tests alone cannot prove them.
 
+## Module-scoped development and delivery workflow
+
+This is a mandatory execution rule, not a preference or a suggestion.
+
+### What counts as a complete module
+
+A module is a coherent end-to-end capability or Provider workstream, not an individual bug, file, test, or small code change. For a Provider, the module review normally covers its full applicable path: request construction and search modes, pagination and result limits, response parsing and field mapping, metadata/relationships/resource links, normalization and aggregation, cache read/write/sanitization, rate limiting and cancellation, error handling, regression tests, and Provider documentation. Do not force irrelevant checklist items onto a Provider; record why an area does not apply.
+
+Related findings discovered during the same module audit belong to the same work batch. Fix them together where appropriate, and verify that the fixes do not narrow existing Provider capabilities or reject valid upstream behavior. Do not turn each finding into a separate PR.
+
+### Required delivery sequence
+
+1. **Audit the whole module first.** Inspect implementation, contracts, tests, docs, and cross-module dependencies. Build one consolidated findings list and decide the module's scope before publishing work.
+2. **Develop in one feature branch.** Implement all agreed fixes and improvements for that module in the same branch. Multiple local commits or incremental edits are allowed while working; they are not reasons to open a PR or run CI.
+3. **Finish the module before opening its PR.** Complete implementation, focused regression tests, relevant documentation, integration review, and a final diff/compatibility review. Do not create a PR for a partial module, a single discovered bug, or an intermediate sub-task.
+4. **One module, one PR.** Create one PR for the completed module. Do not split a module across a sequence of small PRs merely to make each change easier to submit. A separate PR is appropriate only when a genuinely independent module can be completed and accepted independently.
+5. **One complete CI run per completed module.** Run the full CI suite against the exact final PR head after the module is complete. Do not trigger full CI after each commit, sub-task, Provider finding, or partial implementation. If that final CI fails, diagnose and fix the cause, then rerun full CI to verify the correction; do not rerun without a relevant change.
+6. **Merge and deploy only after validation.** Merge only after the final code-affecting PR head has a successful full CI run and the applicable review/authorization requirements are satisfied. Verify Staging deployment after merge. Production deployment, Production configuration changes, and Provider enablement remain separate explicitly authorized actions.
+7. **Report module-level progress.** During development, report the module being audited, the areas reviewed, consolidated findings, completed fixes, and remaining work. Do not present every small commit as a new delivery milestone. At completion, report one consolidated PR, its CI result, merge status, and Staging result.
+
+If a new issue is discovered after the module's PR has been opened, first determine whether it is necessary to complete that same module. If so, add it to the existing PR and validate the final head; do not open another PR. If it is clearly an independent module, finish the current module's acceptance cycle before starting a separate PR.
+
 The project-wide source governance rules are defined in [source-catalog-policy.md](./source-catalog-policy.md). In particular, Principle 11 makes access-control work a phase-based deferral: the current phase does not implement or enable such paths, while later phases may explicitly research and assess them; no future implementation is pre-approved.
 
 ## Phase 0 — Product and architecture baseline
