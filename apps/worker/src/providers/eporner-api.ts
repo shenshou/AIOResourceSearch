@@ -165,7 +165,7 @@ function sanitizeEntityReferences(
 
 function sanitizeSearchPayload(payload: unknown): unknown {
   return {
-    videos: parseSearchResults(payload).slice(0, 50).map((video) => ({
+    videos: parseSearchResults(payload).map((video) => ({
       id: video.id,
       title: video.title,
       url: video.url,
@@ -335,16 +335,18 @@ export const epornerApiProvider: ProviderAdapter = {
       sanitizeSearchPayload,
       parseSearchResults,
     );
-    const rawVideos = parseSearchResults(searchPayload).slice(0, 50);
+    const rawVideos = parseSearchResults(searchPayload);
     const seenIds = new Set<string>();
-    const validVideos = rawVideos.flatMap((video) => {
+    const validVideos: Array<{ video: EpornerVideo; id: string; title: string; url: string }> = [];
+    for (const video of rawVideos) {
       const id = typeof video.id === "string" && /^[A-Za-z0-9]{11}$/.test(video.id) ? video.id : "";
       const title = typeof video.title === "string" ? video.title.trim() : "";
       const url = id ? safeVideoUrl(video.url, id) : null;
-      if (!id || !title || title.length > 500 || !url || seenIds.has(id)) return [];
+      if (!id || !title || title.length > 500 || !url || seenIds.has(id)) continue;
       seenIds.add(id);
-      return [{ video, id, title, url }];
-    });
+      validVideos.push({ video, id, title, url });
+      if (validVideos.length >= 50) break;
+    }
     if (!validVideos.length) return [];
 
     const statusUrl = new URL(STATUS_ENDPOINT);
