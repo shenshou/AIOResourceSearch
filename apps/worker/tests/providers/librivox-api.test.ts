@@ -85,7 +85,7 @@ test("preserves valid authors after malformed leading records", async () => {
     ...fixture.books[0],
     authors: [
       ...Array.from({ length: 20 }, (_, index) => ({
-        first_name: "", last_name: `Invalid ${index}`,
+        first_name: "", last_name: "",
       })),
       { first_name: "Honoré", last_name: "de Balzac" },
     ],
