@@ -38,7 +38,7 @@ const MAX_PARSED_RESULTS = 50;
 function resolveResultUrl(value: string, baseUrl: URL): string | undefined {
   try {
     const url = new URL(value, baseUrl);
-    if (url.protocol !== "https:" || url.origin !== baseUrl.origin || url.username || url.password) return undefined;
+    if (url.protocol !== "https:" || url.hostname.toLowerCase() !== baseUrl.hostname.toLowerCase() || url.username || url.password) return undefined;
     return url.toString();
   } catch {
     return undefined;
