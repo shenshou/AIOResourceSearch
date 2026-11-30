@@ -647,7 +647,14 @@ export async function executeSearch(
       const existing = results[existingIndex];
       const attributions = existing.sourceAttributions ?? [];
       const hasAttribution = attributions.some((item) => item.sourceId === attribution.sourceId);
-      const links = [...(existing.externalLinks ?? []), ...(resource.externalLinks ?? [])];
+      const alternateSourcePage = canonicalUrl(existing.url) !== canonicalUrl(resource.url)
+        ? [{ label: `原站详情：${resource.sourceName}`.slice(0, 80), url: resource.url }]
+        : [];
+      const links = [
+        ...(existing.externalLinks ?? []),
+        ...(resource.externalLinks ?? []),
+        ...alternateSourcePage,
+      ];
       const uniqueLinkMap = new Map<string, NonNullable<NormalizedResource["externalLinks"]>[number]>();
       for (const link of links) {
         if (!uniqueLinkMap.has(link.url)) uniqueLinkMap.set(link.url, link);
