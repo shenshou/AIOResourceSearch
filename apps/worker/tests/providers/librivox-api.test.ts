@@ -84,7 +84,7 @@ test("preserves valid authors after malformed leading records", async () => {
   const book = {
     ...fixture.books[0],
     authors: [
-      ...Array.from({ length: 20 }, (_, index) => ({
+      ...Array.from({ length: 20 }, () => ({
         first_name: "", last_name: "",
       })),
       { first_name: "Honoré", last_name: "de Balzac" },
