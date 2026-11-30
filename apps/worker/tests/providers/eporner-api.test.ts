@@ -134,6 +134,48 @@ test("skips malformed video rows while preserving valid sibling results", async 
   assert.deepEqual(results.map((result) => result.id), [activeId]);
 });
 
+test("fills the requested page with valid unique videos after malformed leading rows", async () => {
+  const validVideos = Array.from({ length: 55 }, (_, index) => {
+    const id = String(index).padStart(11, "0");
+    return {
+      id,
+      title: `Valid video ${index}`,
+      url: `https://www.eporner.com/video-${id}/valid-video-${index}/`,
+    };
+  });
+  const payload = {
+    videos: [
+      ...Array.from({ length: 50 }, (_, index) => ({
+        id: `invalid-${index}`,
+        title: "",
+        url: "https://www.eporner.com/invalid/",
+      })),
+      ...validVideos,
+    ],
+  };
+  const statusIds: string[] = [];
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/video/search/")) {
+      return Response.json(payload);
+    }
+    statusIds.push(...(url.searchParams.get("id") ?? "").split(",").filter(Boolean));
+    return Response.json({
+      videos: statusIds.map((id) => ({ id, status: "active" })),
+    });
+  };
+
+  const results = await epornerApiProvider.search(
+    { query: "sample", mode: "keyword" },
+    context(fetcher),
+  );
+
+  assert.equal(results.length, 50);
+  assert.equal(results[0]?.title, "Valid video 0");
+  assert.equal(results[49]?.title, "Valid video 49");
+  assert.equal(statusIds.length, 50);
+});
+
 test("rejects Eporner video URLs using a noncanonical port", async () => {
   let fetchCalls = 0;
   const results = await epornerApiProvider.search(
