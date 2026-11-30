@@ -532,6 +532,64 @@ test("holds the Eporner exclusive lease until the upstream response body is full
 });
 
 
+test("preserves a successful Eporner response when releasing its lease fails", async () => {
+  const calls: string[] = [];
+  const coordinator = namespace(async (request) => {
+    const path = new URL(request.url).pathname;
+    calls.push(path);
+    if (path === "/reserve") return Response.json({ scheduledAt: Date.now() });
+    if (path === "/validate") {
+      const body = await request.json() as { scheduledAt: number };
+      return Response.json({ scheduledAt: body.scheduledAt });
+    }
+    if (path === "/acquire") {
+      const body = await request.json() as { leaseId: string };
+      return Response.json({ acquired: true, leaseId: body.leaseId });
+    }
+    if (path === "/release") return new Response("coordinator unavailable", { status: 503 });
+    return Response.json({ accepted: true });
+  });
+  const coordinatedFetch = createCoordinatedFetch(
+    coordinator,
+    "eporner",
+    new AbortController().signal,
+    async () => new Response("valid upstream response"),
+  );
+
+  const response = await coordinatedFetch("https://www.eporner.com/api/v2/video/search/");
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "valid upstream response");
+  assert.deepEqual(calls, ["/reserve", "/validate", "/acquire", "/release"]);
+});
+
+test("preserves the original upstream error when Eporner lease release also fails", async () => {
+  const coordinator = namespace(async (request) => {
+    const path = new URL(request.url).pathname;
+    if (path === "/reserve") return Response.json({ scheduledAt: Date.now() });
+    if (path === "/validate") {
+      const body = await request.json() as { scheduledAt: number };
+      return Response.json({ scheduledAt: body.scheduledAt });
+    }
+    if (path === "/acquire") {
+      const body = await request.json() as { leaseId: string };
+      return Response.json({ acquired: true, leaseId: body.leaseId });
+    }
+    if (path === "/release") return new Response("coordinator unavailable", { status: 503 });
+    return Response.json({ accepted: true });
+  });
+  const coordinatedFetch = createCoordinatedFetch(
+    coordinator,
+    "eporner",
+    new AbortController().signal,
+    async () => { throw new Error("upstream fetch failed"); },
+  );
+
+  await assert.rejects(
+    coordinatedFetch("https://www.eporner.com/api/v2/video/search/"),
+    /upstream fetch failed/,
+  );
+});
+
 test("accepts Eporner's sequential API lane with one-second spacing", async () => {
   const bindings: Array<string | number | null>[] = [];
   const ctx = {
