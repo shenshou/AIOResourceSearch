@@ -575,10 +575,16 @@ test("keeps the first source's label for duplicate external URLs", async () => {
     resolve(sharedProvider),
   );
 
-  assert.deepEqual(result.results[0]?.externalLinks, [{
-    label: "Original label",
-    url: "https://shared.example/details",
-  }]);
+  assert.deepEqual(result.results[0]?.externalLinks, [
+    {
+      label: "Original label",
+      url: "https://shared.example/details",
+    },
+    {
+      label: "原站详情：Second source",
+      url: "https://second.example/item/ssis-001",
+    },
+  ]);
 });
 
 test("keeps the first source's conflicting metadata and fills only missing fields", async () => {
@@ -838,6 +844,11 @@ test("deduplicates JAV results by normalized catalogue number across different d
     { sourceId: "second", sourceName: "Second source", category: "jav" },
   ]);
   assert.equal(result.results[0]?.description, "Metadata from the second catalogue");
+  assert.equal(result.results[0]?.url, "https://first.example/item/ssis-001");
+  assert.deepEqual(result.results[0]?.externalLinks, [{
+    label: "原站详情：Second source",
+    url: "https://second.example/title/SSIS001",
+  }]);
   assert.equal(result.sources[0]?.resultCount, 1);
   assert.equal(result.sources[1]?.resultCount, 1);
 });
