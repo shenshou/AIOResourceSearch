@@ -80,6 +80,23 @@ test("uses the official title-prefix JSON contract and maps the real first-party
   });
 });
 
+test("preserves valid authors after malformed leading records", async () => {
+  const book = {
+    ...fixture.books[0],
+    authors: [
+      ...Array.from({ length: 20 }, (_, index) => ({
+        first_name: "", last_name: `Invalid ${index}`,
+      })),
+      { first_name: "Honoré", last_name: "de Balzac" },
+    ],
+  };
+  const results = await libriVoxProvider.search(
+    { query: "Letters", mode: "keyword" },
+    context(async () => Response.json({ books: [book] })),
+  );
+  assert.equal(results[0]?.metadata?.authors, "Honoré de Balzac");
+});
+
 test("decodes description entities exactly once", async () => {
   const book = {
     ...fixture.books[0],
