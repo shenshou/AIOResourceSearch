@@ -43,13 +43,17 @@ function boundedString(value: unknown, maxLength: number): string | undefined {
 
 function parsePeople(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return value.slice(0, 30).flatMap((item: unknown) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+  const people: string[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const person = item as PersonRef;
     const id = boundedString(person.id, 120);
     const name = boundedString(person.name, 200);
-    return id && SLUG_PATTERN.test(id) && name ? [name] : [];
-  }).slice(0, 15);
+    if (!id || !SLUG_PATTERN.test(id) || !name) continue;
+    people.push(name);
+    if (people.length >= 15) break;
+  }
+  return people;
 }
 
 function parseSeries(value: unknown): { name?: string; position?: string } {
